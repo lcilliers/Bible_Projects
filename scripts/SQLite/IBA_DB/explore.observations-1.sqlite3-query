@@ -3,33 +3,57 @@
 SELECT * FROM ib_observation obs
 INNER JOIN ib_node node ON obs.id = node.observation_id
 where obs.deleted = 0
-and collection_id = 56
+and node.deleted = 0
+--and node.verse_reference = '1Chr.28.9' 
+and collection_id = 24
+--and node.subgroup_id = 11
+--and nature = 'inner_being'
 ;
 
+SELECT obs.obs_text, obs.nature, c.name FROM ib_observation obs
+INNER JOIN ib_node node ON obs.id = node.observation_id
+inner join collection c on node.collection_id = c.id
+where obs.deleted = 0
+and node.deleted = 0
+--and node.verse_reference = '1Chr.28.9' 
+and collection_id = 24
+--and node.subgroup_id = 11
+and nature = 'inner_being'
+group by obs.obs_text, obs.nature, c.name;
+
+SELECT nature, count(*) FROM ib_observation obs
+INNER JOIN ib_node node ON obs.id = node.observation_id
+left join surface_subgroup ssg on node.subgroup_id = ssg.id
+group by nature
+having obs.deleted = 0
+and node.deleted = 0
+--and node.verse_reference = '1Chr.28.9' 
+--nd collection_id = 56
+and node.subgroup_id = 11;
+
+select * from collection
+where deleted = 0
+and status = 'confirmed'
+order by name desc
+;
+
+select * from surface_subgroup
+where deleted = 0;  
+
+select * from collection_subgroup_surface
+where deleted = 0
+and collection_id = 10;
+
+select * from collection_subgroup
+where deleted = 0
+and collection_id = 10; 
+;
 
 select * from ib_node
 where created_at > '2026-09-21';
 
 select * from ib_node node
 where node.strong is null;
-
-select * from cluster_subgroup;
-
-select * from cluster;
-
-select * from verse_lexical vl
-inner join strong_verse sv on vl.strong = sv.strong
- and vl.verse_id = sv.verse_id
- and vl.deleted = 0
- inner join cluster_strong cs 
- on sv.strong = cs.strong
- and cs.deleted = 0
- and vl.strong = cs.strong
-where cs.cluster_code = 'M49';
-
-select * from wa_obs_question_catalogue cat
-where cat.question_code like 'X%' 
-;
 
 select * from verse;
 
@@ -161,11 +185,6 @@ span.verse_id = 7478
 --and 
 --strong_variant = 'H7725O';  
 ;
-
-select * from cluster_strong
-where strong = 'H7725O'
-and deleted = 0;
-
 select * from strong
 where strongNumber = 'H7725O';
 

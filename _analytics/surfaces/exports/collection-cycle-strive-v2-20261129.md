@@ -1,0 +1,209 @@
+# Reading cycle -- strive
+
+Window: since 2026-11-26T15:37:09Z. Read-only view (Collection-Build.ps1 -Action Cycle; #2637 X6, X7).
+
+## Steps
+
+- exertion toward an end: S1 closed, 1.1 closed, 1.2 closed, 2.1 closed, 3.1 closed -- complete
+- going after: S1 closed, 1.1 closed, 1.2 closed, 2.1 closed, 3.1 closed -- complete
+- contention: S1 closed, 1.1 closed, 1.2 closed, 2.1 closed, 3.1 closed -- complete
+- joint striving: S1 closed, 1.1 closed, 1.2 closed, 2.1 closed, 3.1 closed -- complete
+- the collection: 3.2 closed, 3.3 none
+
+## Ledger
+
+- 1.1 observed validated: 4
+- 1.2 observed validated: 4
+- 2.1 observed validated: 348
+- 3.1 observed validated: 4
+- 3.2 observed validated: 1
+- S1 observed validated: 96
+
+## Packages written
+
+- _analytics/surfaces/working_files/layers/group-strive-20261126.json
+- _analytics/surfaces/working_files/layers/readbehaviours-strive-20261129t075654-part-1.md
+- _analytics/surfaces/working_files/layers/readbehaviours-strive-20261129t075654-part-2.md
+- _analytics/surfaces/working_files/layers/readbehaviours-strive-20261129t075654.json
+- _analytics/surfaces/working_files/layers/readelements-strive-contention-20261129t075453-part-1.md
+- _analytics/surfaces/working_files/layers/readelements-strive-contention-20261129t075453-part-2.md
+- _analytics/surfaces/working_files/layers/readelements-strive-contention-20261129t075453.json
+- _analytics/surfaces/working_files/layers/readelements-strive-exertion-toward-an-end-20261126t160406-part-1.md
+- _analytics/surfaces/working_files/layers/readelements-strive-exertion-toward-an-end-20261126t160406-part-2.md
+- _analytics/surfaces/working_files/layers/readelements-strive-exertion-toward-an-end-20261126t160406.json
+- _analytics/surfaces/working_files/layers/readelements-strive-going-after-20261126t161715-part-1.md
+- _analytics/surfaces/working_files/layers/readelements-strive-going-after-20261126t161715-part-2.md
+- _analytics/surfaces/working_files/layers/readelements-strive-going-after-20261126t161715-part-3.md
+- _analytics/surfaces/working_files/layers/readelements-strive-going-after-20261126t161715.json
+- _analytics/surfaces/working_files/layers/readelements-strive-joint-striving-20261129t075630.json
+- _analytics/surfaces/working_files/layers/readelements-strive-joint-striving-20261129t075630.md
+- _analytics/surfaces/working_files/layers/readenrichment-strive-contention-20261126t162000.json
+- _analytics/surfaces/working_files/layers/readenrichment-strive-contention-20261126t162000.md
+- _analytics/surfaces/working_files/layers/readenrichment-strive-exertion-toward-an-end-20261126t154147.json
+- _analytics/surfaces/working_files/layers/readenrichment-strive-exertion-toward-an-end-20261126t154147.md
+- _analytics/surfaces/working_files/layers/readenrichment-strive-going-after-20261126t160810.json
+- _analytics/surfaces/working_files/layers/readenrichment-strive-going-after-20261126t160810.md
+- _analytics/surfaces/working_files/layers/readenrichment-strive-joint-striving-20261129t075546.json
+- _analytics/surfaces/working_files/layers/readenrichment-strive-joint-striving-20261129t075546.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261126t162402.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261126t162402.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261129t075015.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261129t075015.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261129t075416.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261129t075416.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261129t075430.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261129t075430.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261129t075437.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-contention-20261129t075437.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t154852.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t154852.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t154944.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t154944.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t155011.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t155011.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t155036.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t155036.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t155932.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t155932.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t160318.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-exertion-toward-an-end-20261126t160318.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-going-after-20261126t161623.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-going-after-20261126t161623.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-going-after-20261126t161642.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-going-after-20261126t161642.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-going-after-20261126t161654.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-going-after-20261126t161654.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-going-after-20261126t161705.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-going-after-20261126t161705.md
+- _analytics/surfaces/working_files/layers/readevidence-strive-joint-striving-20261129t075622.json
+- _analytics/surfaces/working_files/layers/readevidence-strive-joint-striving-20261129t075622.md
+- _analytics/surfaces/working_files/layers/readsenses-strive-contention-20261126t161942.json
+- _analytics/surfaces/working_files/layers/readsenses-strive-contention-20261126t161942.md
+- _analytics/surfaces/working_files/layers/readsenses-strive-exertion-toward-an-end-20261126t154109.json
+- _analytics/surfaces/working_files/layers/readsenses-strive-exertion-toward-an-end-20261126t154109.md
+- _analytics/surfaces/working_files/layers/readsenses-strive-going-after-20261126t160740.json
+- _analytics/surfaces/working_files/layers/readsenses-strive-going-after-20261126t160740.md
+- _analytics/surfaces/working_files/layers/readsenses-strive-joint-striving-20261129t075537.json
+- _analytics/surfaces/working_files/layers/readsenses-strive-joint-striving-20261129t075537.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-direction-20261126t162208.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-direction-20261126t162208.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-double-meaning-20261126t162116.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-double-meaning-20261126t162116.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-entity-20261126t162155.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-entity-20261126t162155.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-pairing-20261126t162222.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-pairing-20261126t162222.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-pairing-20261126t162253.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-pairing-20261126t162253.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-pairing-20261126t162319.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-pairing-20261126t162319.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-pairing-20261126t162347.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-pairing-20261126t162347.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-qualifier-20261126t162133.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-contention-qualifier-20261126t162133.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-direction-20261126t154445.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-direction-20261126t154445.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-double-meaning-20261126t154233.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-double-meaning-20261126t154233.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-entity-20261126t154412.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-entity-20261126t154412.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-pairing-20261126t154510.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-pairing-20261126t154510.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-pairing-20261126t154612.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-pairing-20261126t154612.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-pairing-20261126t154707.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-pairing-20261126t154707.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-pairing-20261126t154744.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-pairing-20261126t154744.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-qualifier-20261126t154315.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-exertion-toward-an-end-qualifier-20261126t154315.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-direction-20261126t161115-part-1.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-direction-20261126t161115-part-2.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-direction-20261126t161115.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-double-meaning-20261126t160832-part-1.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-double-meaning-20261126t160832-part-2.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-double-meaning-20261126t160832.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-double-meaning-20261126t160856-part-1.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-double-meaning-20261126t160856-part-2.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-double-meaning-20261126t160856.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-entity-20261126t161049-part-1.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-entity-20261126t161049-part-2.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-entity-20261126t161049.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161136.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161136.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161215.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161215.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161255.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161255.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161320.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161320.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161345.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161345.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161415.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161415.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161438.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161438.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161501.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161501.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161524.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161524.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161556.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-pairing-20261126t161556.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-qualifier-20261126t160916-part-1.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-qualifier-20261126t160916-part-2.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-going-after-qualifier-20261126t160916.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-joint-striving-direction-20261129t075603.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-joint-striving-direction-20261129t075603.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-joint-striving-entity-20261129t075554.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-joint-striving-entity-20261129t075554.md
+- _analytics/surfaces/working_files/layers/readstructure-strive-joint-striving-pairing-20261129t075612.json
+- _analytics/surfaces/working_files/layers/readstructure-strive-joint-striving-pairing-20261129t075612.md
+- _analytics/surfaces/working_files/layers/readsweep-strive-exertion-toward-an-end-20261126t154827.json
+- _analytics/surfaces/working_files/layers/readsweep-strive-exertion-toward-an-end-20261126t154827.md
+- _analytics/surfaces/working_files/layers/readwords-strive-contention-20261126t161807-part-1.md
+- _analytics/surfaces/working_files/layers/readwords-strive-contention-20261126t161807-part-2.md
+- _analytics/surfaces/working_files/layers/readwords-strive-contention-20261126t161807.json
+- _analytics/surfaces/working_files/layers/readwords-strive-exertion-toward-an-end-20261126t153843.json
+- _analytics/surfaces/working_files/layers/readwords-strive-exertion-toward-an-end-20261126t153843.md
+- _analytics/surfaces/working_files/layers/readwords-strive-exertion-toward-an-end-20261126t154033.json
+- _analytics/surfaces/working_files/layers/readwords-strive-exertion-toward-an-end-20261126t154033.md
+- _analytics/surfaces/working_files/layers/readwords-strive-going-after-20261126t160618-part-1.md
+- _analytics/surfaces/working_files/layers/readwords-strive-going-after-20261126t160618-part-2.md
+- _analytics/surfaces/working_files/layers/readwords-strive-going-after-20261126t160618.json
+- _analytics/surfaces/working_files/layers/readwords-strive-going-after-20261126t160710.json
+- _analytics/surfaces/working_files/layers/readwords-strive-going-after-20261126t160710.md
+- _analytics/surfaces/working_files/layers/readwords-strive-joint-striving-20261129t075525.json
+- _analytics/surfaces/working_files/layers/readwords-strive-joint-striving-20261129t075525.md
+- _analytics/surfaces/working_files/layers/validate-strive.json
+
+## Refusals and crashes
+
+- 2026-11-26T15:38:22Z collection.check_answer refused: rules PC-02
+- 2026-11-26T15:40:12Z collection.check_answer refused (exertion toward an end): rules B:131,LR-02
+- 2026-11-26T15:42:11Z collection.check_answer refused (exertion toward an end): rules LR-02
+- 2026-11-26T15:44:01Z collection.check_answer refused (exertion toward an end): rules LR-02
+- 2026-11-26T15:46:00Z collection.check_answer refused (exertion toward an end): rules B:131,RW-04
+- 2026-11-26T15:46:53Z collection.check_answer refused (exertion toward an end): rules B:131,RW-04
+- 2026-11-26T15:50:54Z collection.read_elements refused (exertion toward an end): rules PC-05
+- 2026-11-26T16:05:48Z collection.check_answer refused (exertion toward an end): rules B:131,PC-04,RW-04
+- 2026-11-26T16:06:54Z collection.check_answer refused (going after): rules B:131,RW-04
+- 2026-11-26T16:12:05Z collection.check_answer refused (going after): rules B:131,RW-04
+- 2026-11-26T16:12:32Z collection.check_answer refused (going after): rules PC-02
+- 2026-11-26T16:13:35Z collection.check_answer refused (going after): rules B:131,RW-04
+- 2026-11-26T16:14:04Z collection.check_answer refused (going after): rules B:131,RW-04
+- 2026-11-26T16:15:42Z collection.check_answer refused (going after): rules VA-04
+- 2026-11-26T16:19:28Z collection.check_answer refused (contention): rules B:131,RW-04
+- 2026-11-29T07:55:12Z collection.check_answer refused (contention): rules PC-04
+- 2026-11-29T07:56:38Z collection.check_answer refused (joint striving): rules B:131,RW-04
+- 2026-11-29T07:56:39Z collection.record_elements refused (joint striving): rules B:131,RW-04
+- 2026-11-29T07:57:33Z collection.check_answer refused: rules PC-04
+- 2026-11-29T07:57:38Z collection.check_answer refused: rules RG-04
+
+## Audit (B:138)
+
+- verdict: PASS
+- refusal lines naming no rule (unstated): 0
+- crashes: 0
+- files in the working folder no package command writes: 0
+
+_Generated by run RUN-20261129_075752_533-COLLECTIONBUILD (Collection-Build.ps1 -Action Cycle)._

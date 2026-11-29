@@ -1,10 +1,10 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-26T16:25:47Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-29T09:08:24Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
 - session: `3d283b80-98ca-46e7-8dc1-49b2b74b0f49` (CLAUDE_CODE_SESSION_ID); started 2026-11-26T15:31:43Z; window base commit `69a558f7de92982169da7df5de034481cc80c503`
 - compliance file: `Logs/compliance/COMPLIANCE-20261126-3d283b80.md`; session log: `Logs/SESSION-LOG-20261126-strive-reading.md`
-- **open findings: 0**; cleared by disposition: 2
+- **open findings: 0**; cleared by disposition: 6
 
 
 ## Contents
@@ -44,11 +44,20 @@ _no finding_
 
 - cleared `SC3:9503ea87`: researcher message 2026-11-26T15:36 is too short to be matched; name where it is recorded: "Yes, start strive" -- disposition: recorded in #2638 v2
 - cleared `SC3:894d5b1a`: researcher message 2026-11-26T16:21 is too short to be matched; name where it is recorded: "Yes, continue" -- disposition: no record needed: a bare go-ahead to continue the strive reading already approved and in progress; the progress it led to is recorded in #2638 v7
+- cleared `SC3:e6462072`: researcher message 2026-11-29T07:54 is too short to be matched; name where it is recorded: "proceed with 2638" -- disposition: recorded in #2638 v8
+- cleared `SC3:be4a4f2a`: researcher message 2026-11-29T09:06 is too short to be matched; name where it is recorded: "Yes, close" -- disposition: no record needed: a bare go-ahead to run the session close the turn before offered; the close itself is recorded in this compliance file and the session log
+- cleared `SC3:f41cb484`: researcher message 2026-11-29T08:52 is in no escalation comment written this session: "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summar" -- disposition: no record needed: not the researcher's words but the harness's summary of the earlier conversation inserted when the context was compacted; every researcher message it quotes is recorded in #2638 v1 to v9
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
 
-_no finding_
+- cleared `SC4b:f41cb484`: researcher message 2026-11-29T08:52 holds, defers or asks to check something; name its register item: "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summar" -- disposition: not held: the harness's compaction summary, not a researcher message; the items it names are #2638 (completed v9), #2637 and #2619, all in the register
 
 <a id="sc5-analysis-integrity"></a>
 ## SC5 Analysis integrity
