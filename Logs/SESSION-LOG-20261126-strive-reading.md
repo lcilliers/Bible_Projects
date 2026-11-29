@@ -48,4 +48,6 @@ Session id: 3d283b80-98ca-46e7-8dc1-49b2b74b0f49 (standard)
 - Branch: main
 - Commit: 767b19c559f23440e6e634af6ffce06ba497a752 (session 20261126: strive read through the analytic package (#2638) ...)
 - Push: `To https://github.com/lcilliers/Bible_Projects.git` / `5d4e531a..767b19c5  main -> main`
+- Commit (2026-11-29): f426f54ea1dab856c1da210da6c55067477ad27d (session 20261129: strive read through 3.2 (#2638 completed v9) ...)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `2c2d7c1d..f426f54e  main -> main`
 - Not committed: iba/app/db/archive/iba-pre-rollback-thought-rerun-20261125.db and iba/app/db/archive/iba-restore-point-20261124T152322Z.db (about 1 GB each, left untracked as found at the start).
