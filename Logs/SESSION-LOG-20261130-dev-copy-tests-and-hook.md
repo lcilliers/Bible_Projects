@@ -58,3 +58,8 @@ Session id: 11f7c20b-1023-4f50-b9a4-2d108a91a1b7 (developer)
 - No item opened in this session is left open. The items assigned to Claude that this session did not touch stay as they were: #2619 (step 3.3, gated on the partner collections), #2637 and #2645 (the run programme, for run sessions), #2639 (strive evidence re-read, study work); #2641 is with the researcher.
 
 ## 6. Git
+
+- Branch: main
+- Commit: 3b36ba45d6b54ef72629c2c989271c2c305a9f37 (session 20261130: Developer Mode fixes ... session log and close)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `0972438e..3b36ba45  main -> main`
+- Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v480-20261130.md); publish (SC12) not needed.
