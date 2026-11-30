@@ -50,4 +50,5 @@ Session id: 0f56f524-75a3-4205-b5e6-d7008d6dfb8b (run mode, /start-run).
 - Commit: 1abbe2b8 (session 20261130: desire (9) grouping run (#2644 completed) ...)
 - Push: `To https://github.com/lcilliers/Bible_Projects.git  4ea958b9..1abbe2b8  main -> main`
 - Earlier, not committed at the first close: the uncommitted Developer Mode work of an earlier session on #2637 (iba/app code, docs, .claude/commands/start-run.md and close-run.md, encode scripts, CONFIG-REPORT v838), left for its own commit, not this run's work.
-- Second close: (written after its commit)
+- Second close: commit 5bd65e46 (desire phrases folded and the package fixed for it, #2645 v7; also the uncommitted #2637 lean package work, BUILD.md 610-612)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git  33e6debf..5bd65e46  main -> main`
