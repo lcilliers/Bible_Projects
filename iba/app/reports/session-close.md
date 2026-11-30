@@ -1,9 +1,9 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T10:45:39Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-30T10:54:46Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `0f56f524-75a3-4205-b5e6-d7008d6dfb8b` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T10:04:01Z; window base commit `4ea958b9129fad1c411cb969e738956f961b9581`
-- compliance file: `Logs/compliance/COMPLIANCE-20261130-0f56f524.md`; session log: `Logs/SESSION-LOG-20261130-desire-grouping-run.md`
+- session: `3494eebe-26c7-4bfb-8a62-b9a1dd1afe5c` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T10:43:04Z; window base commit `514a6e48d5dd76e2d4f1b86a88ea3118cdbfec63`
+- compliance file: `Logs/compliance/COMPLIANCE-20261130-3494eebe.md`; session log: `Logs/SESSION-LOG-20261130-desire-ambition-run.md`
 - **open findings: 0**; cleared by disposition: 3
 
 
@@ -43,8 +43,7 @@ _no finding_
 <a id="sc3-researchers-words-recorded"></a>
 ## SC3 Researcher's words recorded
 
-- cleared `SC3:f9118c76`: researcher message 2026-11-30T10:04 is too short to be matched; name where it is recorded: "start-run" -- disposition: no record needed: the message 'start-run' is the slash command that opened this session, not an instruction about any item
-- cleared `SC3:f524c865`: researcher message 2026-11-30T10:45 is too short to be matched; name where it is recorded: "Yes, retry now" -- disposition: no record needed: 'Yes, retry now' is a button answer to retry a blocked call, no instruction about any item
+- cleared `SC3:76fbaad3`: researcher message 2026-11-30T10:46 is too short to be matched; name where it is recorded: "Other session paused" -- disposition: recorded in #2645 v11
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
@@ -86,8 +85,8 @@ _no finding_
 
 _no finding_
 
-_no finding_
+- cleared `SC16:Escalation.ps1_-Action_Raise`: Escalation.ps1 -Action Raise failed 2 times this session: [31;1mEscalation.ps1: [31;1mA parameter cannot be found that matches parameter name 'Title'.[0m; error: short_description is 94 chars, over the 60-char title limit. It must read like a title/subject naming the topic - -- disposition: carried #2645
 
 _no finding_
 
-- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T10:04:01Z is FAIL: 1 unstated refusal(s), 0 crash(es), 0 other file(s), 168 call(s) outside the package (2026-11-30T10:04:02 Skill: {"skill": "start-run"}; 2026-11-30T10:04:06 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T10:04:08 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2637
+- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T10:43:04Z is FAIL: 5 unstated refusal(s), 0 crash(es), 0 other file(s), 66 call(s) outside the package (2026-11-30T10:43:50 Bash: grep -o "configmaint.propose [a-z-]* *[a-z ]*:" "/c/Users/leroux; 2026-11-30T10:43:55 PowerShell: foreach ($p in @(@(2646,'cfg_method_rule 243 (GP-01)'),@(2; 2026-11-30T10:43:59 PowerShell: foreach ($p in @(@(2646,'cfg_method_rule 243 (GP-01)'),@(2) -- disposition: carried #2645
