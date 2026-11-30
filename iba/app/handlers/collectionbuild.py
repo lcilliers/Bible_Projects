@@ -35,6 +35,15 @@ def _log_failure(ctx: Ctx, kind: str, problems: str) -> None:
             coll, sub = (str(d.get("collection") or "").strip() or None), (str(d.get("subgroup") or "").strip() or None)
         except Exception:       # an unreadable file is itself the problem the message names
             pass
+    pid = str(ctx.params.get("Packet", "") or "").strip()
+    if pid and not coll:        # #2637 design v2: a command on a packet names its unit through the packet
+        try:
+            row = conn.execute("SELECT collection, subgroup FROM read_packet WHERE id=?", (int(pid),)).fetchone()
+            if row:
+                coll, sub = row
+            file = file or f"packet {pid}"
+        except Exception:
+            pass
     keys = ",".join(sorted(set(_RULE_KEY.findall(problems or "")))) or None
     try:
         conn.rollback()
@@ -54,11 +63,33 @@ def _logged(fn):
 
     @functools.wraps(fn)
     def wrapper(ctx: Ctx) -> Outcome:
-        try:
-            out = fn(ctx)
-        except Exception as exc:
-            _log_failure(ctx, "crash", f"{exc!r}\n{traceback.format_exc()}")
-            raise
+        import sqlite3
+        import time
+        try:      # #2637 K10: a database or file held by another process is retried (cfg_setting layer.read_types limits), then refused by name
+            lim = json.loads(ctx.cfg.conn.execute("SELECT value FROM cfg_setting WHERE key='layer.read_types'").fetchone()[0])["limits"]
+            tries, wait = int(lim.get("lock_retries", 3)), float(lim.get("lock_wait_seconds", 2))
+        except Exception:
+            tries, wait = 3, 2.0
+        for attempt in range(1, tries + 1):
+            try:
+                out = fn(ctx)
+                break
+            except (sqlite3.OperationalError, PermissionError) as exc:
+                if not (isinstance(exc, PermissionError) or "locked" in str(exc) or "busy" in str(exc)):
+                    _log_failure(ctx, "crash", f"{exc!r}\n{traceback.format_exc()}")
+                    raise
+                try:
+                    ctx.cfg.conn.rollback()
+                except Exception:
+                    pass
+                if attempt == tries:
+                    out = fail("refused", f"the database or a file is held by another process ({exc}); tried {tries} times, {wait:g} s apart, nothing written: "
+                                          f"close what holds it and run the command again")
+                    break
+                time.sleep(wait)
+            except Exception as exc:
+                _log_failure(ctx, "crash", f"{exc!r}\n{traceback.format_exc()}")
+                raise
         if out.condition == "refused":
             from ..lib import refusalrules       # #2637 X4: each line of the refusal names the rule it applies (cfg_setting layer.refusals)
             out.message = refusalrules.annotate(ctx.cfg.conn, out.message)
@@ -476,23 +507,23 @@ def read_words(ctx: Ctx) -> Outcome:
         return fail("refused", str(exc))
     ctx.cfg.conn.commit()
     head = f"step S1 opened for the subgroup ({r['opened']['add']} rows added). " if r.get("opened") else ""
-    return ok(head + f"package of {r['words']} word(s), {r['left']} left after it ({r['chars']} characters, {r['seconds']} s): {r['path'].as_posix()}. "
-              f"Read it (its view beside it: the same name, .md, or -part-<n>.md) and fill its `answer`, then: Collection-Build.ps1 -Action CheckAnswer -File <answer file> until it finds no problem, and -Action RecordWords -File <answer file>", words=r["words"], left=r["left"])
+    return ok(head + f"package of {r['words']} word(s), {r['left']} left after it ({r['chars']} characters, {r['seconds']} s): "
+              + _packet_note(ctx, r, "RecordWords"), words=r["words"], left=r["left"])
 
 
 @_logged
 def record_words(ctx: Ctx) -> Outcome:
     """RecordWords: check a filled ReadWords answer whole, write it through the recorder of the layered reading, validate the subgroup's rows and name the next command. -Check previews."""
     from ..lib import readcommands as rc
-    file = str(ctx.params.get("File", "")).strip()
-    if not file:
-        return fail("refused", "-File is required: the filled answer of a ReadWords package")
     conn = ctx.cfg.conn
+    got = _answer_input(ctx, "ReadWords")
+    if isinstance(got, Outcome):
+        return got
+    data, pid = got
     try:
-        data = _answer_of(json.loads(pathlib.Path(file).read_text(encoding="utf-8")))
         r = rc.record_words(conn, ctx.cfg, ctx.run_id, data, keep=not _flag(ctx, "Check"))
-    except (OSError, ValueError) as exc:
-        return fail("refused", f"cannot read {file}: {exc}")
+    except ValueError as exc:
+        return fail("refused", f"cannot read packet {pid}: {exc}")
     except rc.ReadNext as exc:
         ctx.cfg.conn.commit()       # not a fault: the unit is read or has nothing to read; the message names the next command (#2637 X5)
         return ok(str(exc))
@@ -502,6 +533,7 @@ def record_words(ctx: Ctx) -> Outcome:
     if r.get("preview"):
         return ok("PREVIEW (nothing written): " + line, observed=r["observed"], nodes=r["nodes"])
     conn.commit()
+    _packet_done(ctx, pid)
     tail = f"; check: {r['validated']} validated" + (f", FAILED: {', '.join(r['failed'])}" if r["failed"] else "") + f"; {r['words_open']} word(s) still open. Next: {r['next']}"
     return ok(line + tail, observed=r["observed"], nodes=r["nodes"], validated=r["validated"])
 
@@ -512,27 +544,28 @@ def check_answer(ctx: Ctx) -> Outcome:
     between the answer's own checks, the recorder's rules, the write and the check of the written rows; every problem is listed in one refusal,
     each line with the rule it applies. Nothing is written: the write is tried in savepoints that are rolled back. The read is the one the
     answer names in `command` (lib/readcommands.py CHECKS)."""
+    from ..lib import readanswer as ra
     from ..lib import readcommands as rc
-    file = str(ctx.params.get("File", "")).strip()
-    if not file:
-        return fail("refused", "-File is required: the filled answer of a read package")
     conn = ctx.cfg.conn
-    try:
-        data = _answer_of(json.loads(pathlib.Path(file).read_text(encoding="utf-8")))
-    except (OSError, ValueError) as exc:
-        return fail("refused", f"cannot read {file}: {exc}")
+    got = _answer_input(ctx, None, whole=False)
+    if isinstance(got, Outcome):
+        return got
+    data, pid = got
+    more = ra.whole_checks(conn, pid)          # F5 (B:127), listed with the recorder's problems
     cmd = data.get("command") if isinstance(data, dict) else None
-    if cmd == "GroupPull":      # a grouping file: every check of GroupRecord, previewed (#2637 v20 K3)
+    if cmd == "GroupPull":      # a grouping: every check of GroupRecord, previewed (#2637 v20 K3)
         from ..lib import collectiongroup as cg
         try:
-            cg.record(conn, ctx.cfg, ctx.run_id, data, keep=False, file_name=pathlib.Path(file).name)
+            cg.record(conn, ctx.cfg, ctx.run_id, data, keep=False, file_name=f"packet {pid}")
         except (cg.GroupError, ci_error()) as exc:
             conn.rollback()
-            return fail("refused", str(exc))
+            return fail("refused", "\n".join([str(exc)] + [f"  {x}" for x in more]))
         conn.rollback()
-        return ok(f"no problem found: every check of GroupRecord passes on {file}; nothing written. Next: Collection-Build.ps1 -Action GroupRecord -File {file}")
+        if more:
+            return fail("refused", "the answer is refused whole, nothing written:\n  " + "\n  ".join(more))
+        return ok(f"no problem found: every check of GroupRecord passes on packet {pid}; nothing written. Next: Collection-Build.ps1 -Action GroupRecord -Packet {pid}")
     if cmd not in rc.CHECKS:
-        return fail("refused", f"this is not the answer of a read: its `command` is {cmd!r}, one of {sorted(rc.CHECKS)} (fill the `answer` part of the package)")
+        return fail("refused", f"this is not the answer of a read: its `command` is {cmd!r}, one of {sorted(rc.CHECKS)}")
     record = "Record" + cmd[len("Read"):]
     try:
         getattr(rc, rc.CHECKS[cmd])(conn, ctx.cfg, ctx.run_id, data, keep=False, collect=True)
@@ -541,10 +574,103 @@ def check_answer(ctx: Ctx) -> Outcome:
         return ok(str(exc))
     except rc.ReadError as exc:
         conn.rollback()
-        return fail("refused", str(exc))
+        return fail("refused", "\n".join([str(exc)] + [f"  {x}" for x in more]))
     finally:
         conn.rollback()
-    return ok(f"no problem found: every check of {record} passes on {file}; nothing written. Next: Collection-Build.ps1 -Action {record} -File {file}")
+    if more:
+        return fail("refused", "the answer is refused whole, nothing written:\n  " + "\n  ".join(more))
+    return ok(f"no problem found: every check of {record} passes on packet {pid}; nothing written. Next: Collection-Build.ps1 -Action {record} -Packet {pid}")
+
+
+def _answer_input(ctx: Ctx, expect: str | None, whole: bool = True):
+    """#2637 design v2 F1: the answer of a Record or CheckAnswer, assembled from the items staged on its packet (lib/readanswer.py). A file is not
+    taken: the answer is written item by item with -Action Answer. With `whole`, the checks of the whole answer the recorders do not make (F5)
+    refuse it first. Returns (answer, packet id) or the refused Outcome."""
+    from ..lib import readanswer as ra
+    if str(ctx.params.get("File", "") or "").strip():
+        return fail("refused", "-File is not taken: an answer is written item by item with -Action Answer -Packet <id> and recorded with -Packet <id> (the number the read printed)")
+    pid = str(ctx.params.get("Packet", "") or "").strip()
+    if not pid:
+        return fail("refused", "-Packet is required: the number of the packet the read printed")
+    conn = ctx.cfg.conn
+    try:
+        data, p = ra.assemble(conn, pid)
+        ra.open_packet(conn, p["id"])
+    except ra.AnswerError as exc:
+        return fail("refused", str(exc))
+    if expect and p["command"] != expect:
+        return fail("refused", f"packet {p['id']} is a {p['command']} packet, not {expect}: give the packet of this read")
+    if whole:
+        more = ra.whole_checks(conn, p["id"])
+        if more:
+            return fail("refused", "the answer is refused whole, nothing written:\n  " + "\n  ".join(more))
+    return data, p["id"]
+
+
+def _packet_done(ctx: Ctx, pid: int) -> None:
+    """After a Record is committed: its packet and items recorded, its view moved to the archive folder beside it (lib/readanswer.done)."""
+    from ..lib import readanswer as ra
+    ra.done(ctx.cfg.conn, pid, ctx.run_id)
+    ctx.cfg.conn.commit()
+
+
+def _packet_note(ctx: Ctx, r: dict, record: str) -> str:
+    """The end of a Read's message (#2637 design v2 F2): the packet, its view and the commands that answer and record it, ready to run."""
+    from ..lib import readanswer as ra
+    pid = r.get("packet")
+    if pid is None:
+        return ""
+    p = ra.packet(ctx.cfg.conn, pid)
+    return (f"packet {pid}; read its view: {'; '.join(p['views'])}. Answer each item: Collection-Build.ps1 -Action Answer -Packet {pid} -Item <item> [-Parent <id>] -Set 'field=value',... "
+            f"(the view lists the items); what is still unanswered: -Action AnswerList -Packet {pid}; every check, nothing written: -Action CheckAnswer -Packet {pid}; "
+            f"then: -Action {record} -Packet {pid}")
+
+
+@_logged
+def answer(ctx: Ctx) -> Outcome:
+    """Answer (#2637 design v2 F1): stage one answer item of a packet in read_answer, after the checks the item can have on its own (lib/readanswer.stage).
+    -AnswerId replaces a staged item (kept as superseded); -Withdraw withdraws it. Nothing else is written; the Record of the packet writes the reading."""
+    from ..lib import readanswer as ra
+    conn = ctx.cfg.conn
+    if not ctx.cfg.setting("layer.answer_items"):
+        return fail("refused", "cfg_setting layer.answer_items is missing: the answer items of the reads are not configured")
+    pid = str(ctx.params.get("Packet", "") or "").strip()
+    if not pid:
+        return fail("refused", "-Packet is required: the number of the packet the read printed")
+    aid = str(ctx.params.get("AnswerId", "") or "").strip() or None
+    try:
+        if _flag(ctx, "Withdraw"):
+            if not aid:
+                return fail("refused", "-Withdraw takes -AnswerId <the staged item>")
+            r = ra.withdraw(conn, pid, aid)
+            conn.commit()
+            return ok(f"answer {r['id']} withdrawn from packet {r['packet']}")
+        item = str(ctx.params.get("Item", "") or "").strip()
+        if not item:
+            return fail("refused", "-Item is required: the kind of answer item (the view of the packet lists them)")
+        sets = ra.decode_sets(str(ctx.params.get("Set", "") or ""))
+        if not sets:
+            return fail("refused", "-Set is required: the item's fields, each as 'field=value'")
+        r = ra.stage(conn, ctx.run_id, pid, item, str(ctx.params.get("Parent", "") or "").strip() or None, sets, replace=aid)
+    except ra.AnswerError as exc:
+        conn.rollback()
+        return fail("refused", str(exc))
+    conn.commit()
+    return ok(f"answer {r['id']} staged: {r['item']} on packet {r['packet']}" + (f" (replaces answer {aid})" if aid else ""), answer=r["id"])
+
+
+@_logged
+def answer_list(ctx: Ctx) -> Outcome:
+    """AnswerList (#2637 design v2 F1): the items staged on a packet and what it still asks for, by parent. Read-only."""
+    from ..lib import readanswer as ra
+    pid = str(ctx.params.get("Packet", "") or "").strip()
+    if not pid:
+        return fail("refused", "-Packet is required: the number of the packet the read printed")
+    try:
+        lines = ra.listing(ctx.cfg.conn, pid)
+    except ra.AnswerError as exc:
+        return fail("refused", str(exc))
+    return ok("\n".join(lines))
 
 
 @_logged
@@ -572,8 +698,8 @@ def cycle(ctx: Ctx) -> Outcome:
     path.parent.mkdir(parents=True, exist_ok=True)
     reportkit._archive_prior_versions(base, archive)
     path.write_text("\n".join(r["lines"] + ["", f"_Generated by run {ctx.run_id} (Collection-Build.ps1 -Action Cycle)._"]) + "\n", encoding="utf-8")
-    return ok(f"audit {r['verdict'].upper()}: {len(r['unstated'])} unstated refusal line(s), {len(r['crashes'])} crash(es), {len(r['other_files'])} other file(s); "
-              f"report {path.as_posix()}")
+    return ok(f"audit {r['verdict'].upper()}: {len(r['unstated'])} unstated refusal line(s), {len(r['crashes'])} crash(es), {len(r['other_files'])} other file(s), "
+              f"{len(r['calls'])} tool call(s) outside the package; report {path.as_posix()}")
 
 
 def _register(ctx: Ctx, path) -> str:
@@ -616,22 +742,22 @@ def read_senses(ctx: Ctx) -> Outcome:
     ctx.cfg.conn.commit()
     head = f"step 1.1 opened for the subgroup ({r['opened']['add']} rows added). " if r.get("opened") else ""
     return ok(head + f"package of {r['readings']} B1 observation(s) on {r['occurrences']} occurrence(s), {r['older']} older observation(s) ({r['chars']} characters, {r['seconds']} s): "
-              f"{r['path'].as_posix()}. Read it (its view beside it: the same name, .md, or -part-<n>.md) and fill its `answer`, then: Collection-Build.ps1 -Action CheckAnswer -File <answer file> until it finds no problem, and -Action RecordSenses -File <answer file>", readings=r["readings"])
+              + _packet_note(ctx, r, "RecordSenses"), readings=r["readings"])
 
 
 @_logged
 def record_senses(ctx: Ctx) -> Outcome:
     """RecordSenses: check a filled ReadSenses answer whole, write it through the recorder of the layered reading, validate the subgroup's 1.1 row and name the next command. -Check previews."""
     from ..lib import readcommands as rc
-    file = str(ctx.params.get("File", "")).strip()
-    if not file:
-        return fail("refused", "-File is required: the filled answer of a ReadSenses package")
     conn = ctx.cfg.conn
+    got = _answer_input(ctx, "ReadSenses")
+    if isinstance(got, Outcome):
+        return got
+    data, pid = got
     try:
-        data = _answer_of(json.loads(pathlib.Path(file).read_text(encoding="utf-8")))
         r = rc.record_senses(conn, ctx.cfg, ctx.run_id, data, keep=not _flag(ctx, "Check"))
-    except (OSError, ValueError) as exc:
-        return fail("refused", f"cannot read {file}: {exc}")
+    except ValueError as exc:
+        return fail("refused", f"cannot read packet {pid}: {exc}")
     except rc.ReadNext as exc:
         ctx.cfg.conn.commit()       # not a fault: the unit is read or has nothing to read; the message names the next command (#2637 X5)
         return ok(str(exc))
@@ -641,6 +767,7 @@ def record_senses(ctx: Ctx) -> Outcome:
     if r.get("preview"):
         return ok("PREVIEW (nothing written): " + line, observed=r["observed"], nodes=r["nodes"])
     conn.commit()
+    _packet_done(ctx, pid)
     tail = "; check: validated" if r["validated"] else f"; check: NOT validated ({r['reason']})"
     return ok(line + tail + f". Next: {r['next']}", observed=r["observed"], nodes=r["nodes"], validated=r["validated"])
 
@@ -668,22 +795,22 @@ def read_enrichment(ctx: Ctx) -> Outcome:
     ctx.cfg.conn.commit()
     head = f"step 1.2 opened for the subgroup ({r['opened']['add']} rows added). " if r.get("opened") else ""
     return ok(head + f"package of {r['senses']} sense(s) and {r['codes']} code(s), {r['older']} older observation(s) ({r['chars']} characters, {r['seconds']} s): "
-              f"{r['path'].as_posix()}. Read it (its view beside it: the same name, .md, or -part-<n>.md) and fill its `answer`, then: Collection-Build.ps1 -Action CheckAnswer -File <answer file> until it finds no problem, and -Action RecordEnrichment -File <answer file>", senses=r["senses"])
+              + _packet_note(ctx, r, "RecordEnrichment"), senses=r["senses"])
 
 
 @_logged
 def record_enrichment(ctx: Ctx) -> Outcome:
     """RecordEnrichment: check a filled ReadEnrichment answer whole, write it through the recorder of the layered reading, validate the subgroup's 1.2 row and name the next command. -Check previews."""
     from ..lib import readcommands as rc
-    file = str(ctx.params.get("File", "")).strip()
-    if not file:
-        return fail("refused", "-File is required: the filled answer of a ReadEnrichment package")
     conn = ctx.cfg.conn
+    got = _answer_input(ctx, "ReadEnrichment")
+    if isinstance(got, Outcome):
+        return got
+    data, pid = got
     try:
-        data = _answer_of(json.loads(pathlib.Path(file).read_text(encoding="utf-8")))
         r = rc.record_enrichment(conn, ctx.cfg, ctx.run_id, data, keep=not _flag(ctx, "Check"))
-    except (OSError, ValueError) as exc:
-        return fail("refused", f"cannot read {file}: {exc}")
+    except ValueError as exc:
+        return fail("refused", f"cannot read packet {pid}: {exc}")
     except rc.ReadNext as exc:
         ctx.cfg.conn.commit()       # not a fault: the unit is read or has nothing to read; the message names the next command (#2637 X5)
         return ok(str(exc))
@@ -693,6 +820,7 @@ def record_enrichment(ctx: Ctx) -> Outcome:
     if r.get("preview"):
         return ok("PREVIEW (nothing written): " + line, observed=r["observed"], nodes=r["nodes"])
     conn.commit()
+    _packet_done(ctx, pid)
     tail = "; check: validated" if r["validated"] else f"; check: NOT validated ({r['reason']})"
     return ok(line + tail + f". Next: {r['next']}", observed=r["observed"], nodes=r["nodes"], validated=r["validated"])
 
@@ -721,22 +849,22 @@ def read_structure(ctx: Ctx) -> Outcome:
     ctx.cfg.conn.commit()
     head = f"step 2.1 opened for the subgroup ({r['opened']['add']} rows added). " if r.get("opened") else ""
     return ok(head + f"package of {r['rows']} {r['item']} row(s), {r['left']} row(s) left after it, {r['verses']} verse(s) ({r['chars']} characters, {r['seconds']} s): "
-              f"{r['path'].as_posix()}. Read it (its view beside it: the same name, .md, or -part-<n>.md) and fill its `answer`, then: Collection-Build.ps1 -Action CheckAnswer -File <answer file> until it finds no problem, and -Action RecordStructure -File <answer file>", rows=r["rows"], left=r["left"])
+              + _packet_note(ctx, r, "RecordStructure"), rows=r["rows"], left=r["left"])
 
 
 @_logged
 def record_structure(ctx: Ctx) -> Outcome:
     """RecordStructure: check a filled ReadStructure answer whole, write it through the recorder of the layered reading, validate the subgroup's rows and name the next command. -Check previews."""
     from ..lib import readcommands as rc
-    file = str(ctx.params.get("File", "")).strip()
-    if not file:
-        return fail("refused", "-File is required: the filled answer of a ReadStructure package")
     conn = ctx.cfg.conn
+    got = _answer_input(ctx, "ReadStructure")
+    if isinstance(got, Outcome):
+        return got
+    data, pid = got
     try:
-        data = _answer_of(json.loads(pathlib.Path(file).read_text(encoding="utf-8")))
         r = rc.record_structure(conn, ctx.cfg, ctx.run_id, data, keep=not _flag(ctx, "Check"))
-    except (OSError, ValueError) as exc:
-        return fail("refused", f"cannot read {file}: {exc}")
+    except ValueError as exc:
+        return fail("refused", f"cannot read packet {pid}: {exc}")
     except rc.ReadNext as exc:
         ctx.cfg.conn.commit()       # not a fault: the unit is read or has nothing to read; the message names the next command (#2637 X5)
         return ok(str(exc))
@@ -746,6 +874,7 @@ def record_structure(ctx: Ctx) -> Outcome:
     if r.get("preview"):
         return ok("PREVIEW (nothing written): " + line, observed=r["observed"], nodes=r["nodes"])
     conn.commit()
+    _packet_done(ctx, pid)
     tail = f"; check: {r['validated']} validated" + (f", FAILED: {'; '.join(r['failed'])}" if r["failed"] else "") + f"; {r['rows_open']} row(s) still open. Next: {r['next']}"
     return ok(line + tail, observed=r["observed"], nodes=r["nodes"], validated=r["validated"])
 
@@ -770,7 +899,7 @@ def _read_gate(ctx: Ctx, fn_name: str, what: str) -> Outcome:
     except (lr.LayerError, sg.ScanBudgetExceeded) as exc:
         return fail("refused", str(exc))
     ctx.cfg.conn.commit()
-    return ok(", ".join(f"{k} {v}" for k, v in r.items() if k != "path") + f": {r['path'].as_posix()}. Read it (its view beside it: the same name, .md, or -part-<n>.md) and fill its `answer`, then CheckAnswer -File <answer> until it finds no problem, and the Record command")
+    return ok(", ".join(f"{k} {v}" for k, v in r.items() if k not in ("path", "packet")) + ": " + _packet_note(ctx, r, "Record" + fn_name[len("read_"):].capitalize()))
 
 
 @_logged
@@ -789,15 +918,15 @@ def read_evidence(ctx: Ctx) -> Outcome:
 
 def _record_gate(ctx: Ctx, fn_name: str, what: str) -> Outcome:
     from ..lib import readcommands as rc
-    file = str(ctx.params.get("File", "")).strip()
-    if not file:
-        return fail("refused", f"-File is required: the filled answer of a {what} package")
     conn = ctx.cfg.conn
+    got = _answer_input(ctx, what)
+    if isinstance(got, Outcome):
+        return got
+    data, pid = got
     try:
-        data = _answer_of(json.loads(pathlib.Path(file).read_text(encoding="utf-8")))
         r = getattr(rc, fn_name)(conn, ctx.cfg, ctx.run_id, data, keep=not _flag(ctx, "Check"))
-    except (OSError, ValueError) as exc:
-        return fail("refused", f"cannot read {file}: {exc}")
+    except ValueError as exc:
+        return fail("refused", f"cannot read packet {pid}: {exc}")
     except rc.ReadNext as exc:
         ctx.cfg.conn.commit()       # not a fault: the unit is read or has nothing to read; the message names the next command (#2637 X5)
         return ok(str(exc))
@@ -807,6 +936,7 @@ def _record_gate(ctx: Ctx, fn_name: str, what: str) -> Outcome:
     if r.get("preview"):
         return ok("PREVIEW (nothing written): " + line)
     conn.commit()
+    _packet_done(ctx, pid)
     return ok(line + f". Next: {r['next']}")
 
 
@@ -903,7 +1033,7 @@ def read_behaviours(ctx: Ctx) -> Outcome:
     except (lr.LayerError, sg.ScanBudgetExceeded) as exc:
         return fail("refused", str(exc))
     ctx.cfg.conn.commit()
-    return ok(", ".join(f"{k} {v}" for k, v in r.items() if k != "path") + f": {r['path'].as_posix()}. Read it (its view beside it: the same name, .md, or -part-<n>.md) and fill its `answer`, then CheckAnswer -File <answer> until it finds no problem, and RecordBehaviours -File <answer>")
+    return ok(", ".join(f"{k} {v}" for k, v in r.items() if k not in ("path", "packet")) + ": " + _packet_note(ctx, r, "RecordBehaviours"))
 
 
 @_logged
@@ -963,6 +1093,7 @@ def node_groups(ctx: Ctx) -> Outcome:
     return ok(line + " -- changed", **r)
 
 
+@_logged
 def group_pull(ctx: Ctx) -> Outcome:
     """Write the working file for the grouping of a collection's surfaces by their meaning in context (stage 2, #2509, #2526): one row for each surface, with its verses, codes and stage 1 results."""
     from ..lib import collectiongroup as cg
@@ -975,30 +1106,35 @@ def group_pull(ctx: Ctx) -> Outcome:
         path, n = cg.pull(conn, ctx.cfg, coll, pathlib.Path(root))
     except (cg.GroupError, ValueError) as exc:
         return fail("refused", str(exc))
-    return ok(f"working file with {n} rows (one for each surface): {path.as_posix()}. The file holds each surface with what WordNet says of it and a seed grouping (a surface with no WordNet entry is a subgroup on its own); no verse is read here. Place each surface whole in the subgroup of its meaning, or set_aside with the reason where it is plainly not a member; define each subgroup in a sentence; then "
-              f"Collection-Build.ps1 -Action GroupRecord -File <file> -Check", rows=n)
+    conn.commit()
+    pid = conn.execute("SELECT max(id) FROM read_packet WHERE command='GroupPull' AND state='open' AND lower(collection)=lower(?)", (coll,)).fetchone()[0]
+    return ok(f"grouping of {n} surface(s) (one row for each, with what WordNet says of it and a seed grouping; a surface with no WordNet entry is a subgroup on its own; "
+              f"no verse is read here). Place each surface whole in the subgroup of its meaning, or set it aside with the reason where it is plainly not a member; "
+              f"define each subgroup in a sentence. " + _packet_note(ctx, {"packet": pid}, "GroupRecord"), rows=n)
 
 
+@_logged
 def group_record(ctx: Ctx) -> Outcome:
     """Check a filled grouping file whole and write the groups and placements in one transaction (-Check previews); the scrutiny report is written after a real record."""
     import datetime
 
     from ..lib import collectiongroup as cg
     conn = ctx.cfg.conn
-    file = str(ctx.params.get("File", "")).strip()
-    if not file:
-        return fail("refused", "-File is required: the filled working file from GroupPull")
+    got = _answer_input(ctx, "GroupPull")
+    if isinstance(got, Outcome):
+        return got
+    data, pid = got
     try:
-        data = json.loads(pathlib.Path(file).read_text(encoding="utf-8"))
-        r = cg.record(conn, ctx.cfg, ctx.run_id, data, keep=not _flag(ctx, "Check"), file_name=pathlib.Path(file).name)
-    except (OSError, ValueError) as exc:
-        return fail("refused", f"cannot read {file}: {exc}")
+        r = cg.record(conn, ctx.cfg, ctx.run_id, data, keep=not _flag(ctx, "Check"), file_name=f"packet {pid}")
+    except ValueError as exc:
+        return fail("refused", f"cannot read packet {pid}: {exc}")
     except (cg.GroupError, ci_error()) as exc:
         return fail("refused", str(exc))
     line = (f"{r['groups_made']} groups made, {r['groups_redefined']} redefined, {r['groups_retired']} retired; {r['placed']} surfaces placed, {r['set_aside']} set aside, {r['unchanged']} unchanged")
     if _flag(ctx, "Check"):
         return ok("PREVIEW (nothing written): " + line, **r)
     conn.commit()
+    _packet_done(ctx, pid)
     path_note = ""
     root, stem = ctx.cfg.setting("surfaces.exports_root"), ctx.cfg.setting("group.report_name")
     if root and stem:

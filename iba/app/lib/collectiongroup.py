@@ -145,6 +145,9 @@ def _pull(conn, s, cid, cname, rows, out_dir):
     rt = rc.settings(Cfg.on(conn))["grouping"]
     data = {"command": "GroupPull", "collection": cname, "step": "grouping", "pulled": _now(), "instruction": rc.instruction(conn, rt), "asks": s["asks"],
             "groups": [{"name": n, "definition": ""} for n in names], "rows": out}
+    # #2637 design v2 F1: the answer form the Answer command fills (items group and placement); GroupRecord takes it assembled from the items
+    data["answer"] = {"command": "GroupPull", "collection": cname, "groups": [dict(g) for g in data["groups"]],
+                      "rows": [{"surface": r["surface"], "fill": dict(r["fill"])} for r in out]}
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"group-{cname}-{_now()[:10].replace('-', '')}.json"
     rc._write(conn, path, data)

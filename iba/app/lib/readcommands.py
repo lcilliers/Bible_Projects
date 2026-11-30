@@ -101,33 +101,65 @@ def _cell(v) -> str:
     return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
 
 
+def _field(x: str, y, pad: str = "  ") -> str:
+    """One field of an element: a list of objects one object to a line, so no line runs long (#2637 v17)."""
+    if isinstance(y, list) and y and all(isinstance(e, dict) for e in y):
+        return f"{pad}{x}:\n" + "".join(f"{pad}  - {_cell(e)}\n" for e in y)
+    return f"{pad}{x}: {_cell(y)}\n"
+
+
+def _verse_block(v: dict) -> str:
+    return f"    - {v.get('reference')}: {v.get('text', '')}\n" + "".join(f"      {w}\n" for w in v.get("words") or [])
+
+
 def view(conn, pkg: dict) -> list[str]:
-    """#2637 X1: the readable view of a package, the same content as its JSON: the instruction, what is refused by rule, the text of each rule,
-    then the data one item to a line, and the answer form. Split into parts of at most cfg_setting layer.read_types limits.view_max_chars."""
+    """#2637 X1, design v2 F3: the readable view of a package: the instruction, what is refused by rule, the text of each rule, then the data,
+    each element one block (one field to a line) holding the verses it names, and how to answer it (the Answer command, readanswer.how_to).
+    Split into parts of at most cfg_setting layer.read_types limits.view_max_chars, never inside a block."""
+    from . import readanswer
     lim = settings_of(conn)["limits"]["view_max_chars"]
     ins = pkg.get("instruction") or {}
-    head = f"# {pkg.get('command')} -- {pkg.get('collection')}" + (f" / {pkg['subgroup']}" if pkg.get("subgroup") else "") + f" -- step {pkg.get('step')}\n\n"
+    head = f"# {pkg.get('command')} -- {pkg.get('collection')}" + (f" / {pkg['subgroup']}" if pkg.get("subgroup") else "") + f" -- step {pkg.get('step')}" \
+        + (f" -- packet {pkg['packet']}" if pkg.get("packet") else "") + "\n\n"
     lines = [head, "## What to do\n\n", ins.get("what", "") + "\n\n", "Read:\n"] + [f"- {x}\n" for x in ins.get("read", [])]
     lines += ["\nWrite:\n"] + [f"- {x}\n" for x in ins.get("write", [])]
     lines += ["\n## Refused when (by rule)\n\n"] + [f"- {k}: {'; '.join(v)}\n" for k, v in (ins.get("refused_when") or {}).items()]
     lines += ["\n## Limits\n\n"] + [f"- {k}: {v}\n" for k, v in (ins.get("limits") or {}).items()]
     lines += ["\n## The rules\n\n"] + [f"- {r['rule']}: {r['text']}\n" for r in ins.get("keep", [])]
+    verses = {v["reference"]: v for v in pkg.get("verses") or [] if isinstance(v, dict) and v.get("reference")}
+    placed = set()
     for k, v in pkg.items():
-        if k in ("instruction", "answer", "command", "collection", "subgroup", "step"):
+        if k in ("instruction", "answer", "command", "collection", "subgroup", "step", "packet", "verses"):
             continue
         lines.append(f"\n## {k}\n\n")
         if isinstance(v, list):
-            for it in v:      # one field to a line: a read tool cuts a long line (#2637 v17)
+            for it in v:
                 if isinstance(it, dict) and it:
                     fields = list(it.items())
-                    lines.append(f"- {fields[0][0]}: {_cell(fields[0][1])}\n" + "".join(f"  {x}: {_cell(y)}\n" for x, y in fields[1:]))
+                    block = f"- {fields[0][0]}: {_cell(fields[0][1])}\n" + "".join(_field(x, y) for x, y in fields[1:])
+                    refs = [r for r in (it.get("verses") or []) if isinstance(r, str) and r in verses]
+                    if refs:      # F3: the element with the verses it names, so it is read whole in one place
+                        block += "  the verses, with their stored structure:\n" + "".join(_verse_block(verses[r]) for r in refs)
+                        placed |= set(refs)
+                    lines.append(block)
                 else:
                     lines.append(f"- {_cell(it)}\n")
         elif isinstance(v, dict):
             lines += [f"- {x}: {_cell(y)}\n" for x, y in v.items()]
         else:
             lines.append(_cell(v) + "\n")
-    lines += ["\n## The answer form (fill it in the JSON file, `answer`)\n\n```json\n", json.dumps(pkg.get("answer"), ensure_ascii=False, indent=1), "\n```\n"]
+    rest = [r for r in verses if r not in placed]
+    if rest:
+        lines.append("\n## verses\n\n")
+        lines += [_verse_block(verses[r]) for r in rest]
+    lines += ["\n## How to answer (each item through the Answer command; nothing is written by hand)\n\n"]
+    lines += readanswer.how_to(conn, pkg.get("command"), pkg.get("packet"))
+    if pkg.get("packet"):
+        rec = {"GroupPull": "GroupRecord"}.get(pkg.get("command"), "Record" + str(pkg.get("command"))[len("Read"):])
+        lines += [f"\nWhat is staged and what is still unanswered: Collection-Build.ps1 -Action AnswerList -Packet {pkg['packet']}\n",
+                  f"Every check of the whole answer, nothing written: Collection-Build.ps1 -Action CheckAnswer -Packet {pkg['packet']}\n",
+                  f"Then: Collection-Build.ps1 -Action {rec} -Packet {pkg['packet']}\n"]
+    lines += ["\nThe answer form the items fill (for reference; it is assembled from the items):\n\n```json\n", json.dumps(pkg.get("answer"), ensure_ascii=False, indent=1), "\n```\n"]
     parts, cur = [], ""
     for ln in lines:
         if cur and len(cur) + len(ln) > lim:
@@ -141,12 +173,48 @@ def settings_of(conn) -> dict:
     return json.loads(conn.execute("SELECT value FROM cfg_setting WHERE key='layer.read_types'").fetchone()[0])
 
 
-def _write(conn, path: pathlib.Path, pkg: dict) -> None:
-    """The package (JSON, what the record reads) and its readable view beside it: <name>.md, or <name>-part-<n>.md where it is split."""
-    path.write_text(json.dumps(pkg, ensure_ascii=False, indent=1), encoding="utf-8")
+OLDER_LISTS = ("older", "older_inner_being", "older_unsettled")
+
+
+def _mark_classes(conn, pkg: dict) -> None:
+    """#2637 C7: each older observation a packet shows is marked with its class where its text matches one (cfg_setting layer.read_types
+    older_classes: process notes, pointer notes, count notes, table fragments, headings, a bare label with a quote), with the action the class
+    usually takes. The mark is a pointer for the reader, who confirms it or answers otherwise; nothing is decided by it."""
+    classes = settings_of(conn).get("older_classes") or []
+    if not classes:
+        return
+    pats = [(c, re.compile(c["pattern"])) for c in classes]
+
+    def walk(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in OLDER_LISTS and isinstance(v, list):
+                    for o in v:
+                        if isinstance(o, dict) and "observation" in o and isinstance(o.get("text"), str):
+                            hit = next((c for c, p in pats if p.search(o["text"])), None)
+                            if hit:
+                                o["class"] = f"{hit['class']} (usually {hit['action']}: {hit['why']})"
+                elif k != "answer":
+                    walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(pkg)
+
+
+def _write(conn, path: pathlib.Path, pkg: dict, run_id: str | None = None) -> int:
+    """#2637 design v2 F1: the package is kept in read_packet (what the Answer and Record commands read; no JSON file is written) and its
+    readable view is written for the reader: <name>.md, or <name>-part-<n>.md where it is split. Returns the packet id."""
+    from . import readanswer
+    _mark_classes(conn, pkg)
+    pid = readanswer.record_packet(conn, pkg, [], run_id)
+    pkg["packet"] = pid
     parts = view(conn, pkg)
-    for i, text in enumerate(parts, 1):
-        (path.with_suffix(".md") if len(parts) == 1 else path.with_name(f"{path.stem}-part-{i}.md")).write_text(text, encoding="utf-8")
+    paths = [path.with_suffix(".md") if len(parts) == 1 else path.with_name(f"{path.stem}-part-{i}.md") for i in range(1, len(parts) + 1)]
+    for p, text in zip(paths, parts):
+        p.write_text(text, encoding="utf-8")
+    conn.execute("UPDATE read_packet SET package=?, views=? WHERE id=?", (json.dumps(pkg, ensure_ascii=False), json.dumps([p.as_posix() for p in paths]), pid))
+    return pid
 
 
 def instruction(conn, rt: dict) -> dict:
@@ -276,14 +344,15 @@ def read_words(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathli
            "answer": {"command": "ReadWords", "collection": L["name"], "subgroup": gname,
                       "rows": [{"ledger_id": w["ledger_id"], "word": f"{w['word']}|{w['strong']}",
                                 "readings": [{"kind": kinds, "obs_text": "", "basis": "stated | read", "grounds": "", "occurrences": []}],
-                                "older": [{"observation": o["observation"], "action": " | ".join(lr.bv.ACTIONS), "reason": ""} for o in w["older"]]} for w in words]}}
+                                "older": [{"observation": o["observation"], "action": " | ".join(lr.bv.ACTIONS), "reason": ""} for o in w["older"]],
+                                "data_flags": [dict(DATA_FLAG_FORM)]} for w in words]}}
     secs = round(time.monotonic() - t0, 2)
     chars = len(json.dumps(pkg, ensure_ascii=False))
     pkg["measured"] = {"package_chars": chars, "seconds": secs}
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readwords-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    _write(conn, path, pkg)
-    return {"path": path, "words": len(words), "left": left, "chars": chars, "seconds": secs, "opened": opened}
+    pid = _write(conn, path, pkg, run_id)
+    return {"path": path, "packet": pid, "words": len(words), "left": left, "chars": chars, "seconds": secs, "opened": opened}
 
 
 def record_words(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -304,11 +373,12 @@ def record_words(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool =
         if lid not in mine:
             errors.append(f"row {i}: ledger {lid} is not a word of subgroup {gname!r} in step {step}")
             continue
-        rows.append({"ledger_id": lid, "fill": {"disposition": "observed", "senses": row.get("readings") or [], "member_role": idef["member_role"], "older": row.get("older") or []}})
+        rows.append({"ledger_id": lid, "fill": {"disposition": "observed", "senses": row.get("readings") or [], "member_role": idef["member_role"], "older": row.get("older") or [],
+                                                 "data_flags": row.get("data_flags") or []}})      # #2637 C8
     if not rows and not errors:
         errors.append("the answer holds no row")
     r = _faults(errors, collect, (lambda: lr.record(conn, cfg, run_id, {"collection": name, "step": step, "subgroup": gname, "rows": rows}, keep, collect=collect)) if rows else None)
-    out = {"observed": r["observed"], "nodes": r["nodes"], "rows": len(rows)}
+    out = {"observed": r["observed"], "nodes": r["nodes"], "rows": len(rows), "flags": r.get("flags", 0)}
     if not keep:
         return {**out, "preview": True}
     _check_written(conn, cfg, run_id, name, gname)
@@ -440,8 +510,8 @@ def read_senses(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathl
         raise ReadError(f"the senses package of {gname!r} is {chars} characters, more than {rt['package_max_chars']} (cfg_setting layer.read_types senses.package_max_chars); nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readsenses-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    _write(conn, path, pkg)
-    return {"path": path, "readings": len(d["readings"]), "occurrences": len(d["occ"]), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
+    pid = _write(conn, path, pkg, run_id)
+    return {"path": path, "packet": pid, "readings": len(d["readings"]), "occurrences": len(d["occ"]), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
 
 
 def record_senses(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -541,8 +611,8 @@ def read_enrichment(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: p
         raise ReadError(f"the enrichment package of {gname!r} is {chars} characters, more than {rt['package_max_chars']} (cfg_setting layer.read_types enrichment.package_max_chars); nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readenrichment-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    _write(conn, path, pkg)
-    return {"path": path, "senses": len(senses), "codes": len(d["codes"]), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
+    pid = _write(conn, path, pkg, run_id)
+    return {"path": path, "packet": pid, "senses": len(senses), "codes": len(d["codes"]), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
 
 
 def record_enrichment(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -624,11 +694,36 @@ def _verse_lines(conn, cfg, L: dict, refs: set, gid: int) -> list:
     return out
 
 
-def _structure_answer_row(x: dict, s: dict) -> dict:
-    """The answer template of one 2.1 row."""
-    return {"ledger_id": x["ledger_id"], "item": x["item"], "subject": x["subject"], "disposition": "observed | none" if x["none_allowed"] else "observed",
+def _positions(conn, cfg, occ: list) -> None:
+    """#2637 E1: each occurrence of a 2.1 row with its word position in the verse (verse_lexical.position, the span's place), and each partner
+    occurrence with its side (before or after) and distance (in word positions) from the nearest member occurrence of the same verse."""
+    pos = {}
+    for part in sg.chunks([o["occurrence"] for o in occ], cfg):
+        pos.update({r[0]: (r[1], r[2]) for r in conn.execute(f"SELECT id, verse_id, position FROM verse_lexical WHERE id IN ({','.join('?' * len(part))})", part)})
+    members: dict = {}
+    for o in occ:
+        v, p = pos.get(o["occurrence"], (None, None))
+        o["position"] = p
+        if o.get("as") == "member" and p is not None:
+            members.setdefault(v, []).append(p)
+    for o in occ:
+        v, p = pos.get(o["occurrence"], (None, None))
+        if o.get("as") != "member" and p is not None and members.get(v):
+            m = min(members[v], key=lambda x: abs(x - p))
+            o["side"], o["distance"] = ("before" if p < m else "after" if p > m else "same word"), abs(p - m)
+
+
+DATA_FLAG_FORM = {"obs_text": "", "basis": "stated | read", "grounds": "", "occurrences": []}      # #2637 C8: a data error seen in the row (RG-16), at S1 and 2.1 only
+
+
+def _structure_answer_row(x: dict, s: dict, form_only=()) -> dict:
+    """The answer template of one 2.1 row; an item of cfg_setting layer.read_types structure.form_only_items may also be answered form_only (#2637 E4)."""
+    disp = "observed | none" if x["none_allowed"] else "observed"
+    if x["item"] in form_only and x["none_allowed"]:
+        disp += " | form_only"
+    return {"ledger_id": x["ledger_id"], "item": x["item"], "subject": x["subject"], "disposition": disp,
             "findings": [{"kind": s["items"][x["item"]]["kind"], "obs_text": "", "basis": "read | stated", "grounds": "", "occurrences": []}], "reason": "",
-            "older": [{"observation": o["observation"], "action": " | ".join(lr.bv.ACTIONS), "reason": ""} for o in x["older"]]}
+            "older": [{"observation": o["observation"], "action": " | ".join(lr.bv.ACTIONS), "reason": ""} for o in x["older"]], "data_flags": [dict(DATA_FLAG_FORM)]}
 
 
 def read_structure(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathlib.Path, item: str | None = None) -> dict:
@@ -680,6 +775,7 @@ def read_structure(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pa
             idef = s["items"][item_]
             nodes = lr.expected_nodes(L, item_, gid, subject)
             occ = [{"occurrence": o["vl_id"], "reference": o["reference"], "surface": o["surface"], "strong": o["strong"], "as": role} for o, role in nodes]
+            _positions(conn, cfg, occ)
             olds, elsewhere = [], []
             for o in _older(conn, cfg, s, [o["vl_id"] for o, _ in nodes], layer, step):
                 if o["observation"] in shown_old:
@@ -698,7 +794,7 @@ def read_structure(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pa
             if r[6] == "observed":
                 row["recorded_before"] = "this row was recorded but its check failed: read it again (the record replaces the earlier reading)"
             n = len(json.dumps(row, ensure_ascii=False)) + sum(len(json.dumps(v, ensure_ascii=False)) for v in _verse_lines(conn, cfg, L, set(row["verses"]) - refs, gid))
-            n += len(json.dumps(_structure_answer_row(row, s), ensure_ascii=False))      # its row of the answer template counts too
+            n += len(json.dumps(_structure_answer_row(row, s, rt.get("form_only_items", [])), ensure_ascii=False))      # its row of the answer template counts too
             if out_rows and size + n > rt["package_max_chars"]:
                 break
             out_rows.append(row)
@@ -716,14 +812,14 @@ def read_structure(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pa
            "batch": {"rows": len(out_rows), "rows_left_after_this": left},
            "instruction": ins, "senses": senses, "verses": verses, "rows": out_rows,
            "answer": {"command": "ReadStructure", "collection": L["name"], "subgroup": gname,
-                      "rows": [_structure_answer_row(x, s) for x in out_rows]}}
+                      "rows": [_structure_answer_row(x, s, rt.get("form_only_items", [])) for x in out_rows]}}
     secs = round(time.monotonic() - t0, 2)
     chars = len(json.dumps(pkg, ensure_ascii=False))
     pkg["measured"] = {"package_chars": chars, "seconds": secs}
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readstructure-{_slug(L['name'])}-{_slug(gname)}-{_slug(first)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    _write(conn, path, pkg)
-    return {"path": path, "item": first, "rows": len(out_rows), "left": left, "verses": len(verses), "chars": chars, "seconds": secs, "opened": opened}
+    pid = _write(conn, path, pkg, run_id)
+    return {"path": path, "packet": pid, "item": first, "rows": len(out_rows), "left": left, "verses": len(verses), "chars": chars, "seconds": secs, "opened": opened}
 
 
 def record_structure(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -746,17 +842,25 @@ def record_structure(conn, cfg, run_id: str, data: dict, keep: bool, collect: bo
             continue
         idef = s["items"][mine[lid][3]]
         disp = (row.get("disposition") or "").strip()
+        reason = row.get("reason") or ""
+        if disp == "form_only":      # #2637 E4: a partner used only grammatically closes its row as none, with its reason, and writes no pairing
+            if mine[lid][3] not in rt.get("form_only_items", []) or not idef["none_allowed"]:
+                errors.append(f"row {i} (ledger {lid}): form_only is for a row of the items {rt.get('form_only_items', [])} that allow none")
+                continue
+            disp, reason = "none", f"form only: {reason.strip()}"
+            row = {**row, "findings": []}
         if disp not in ("observed", "none"):
             errors.append(f"row {i} (ledger {lid}): disposition must be observed or none")
             continue
-        fill = {"disposition": disp, "member_role": idef["member_role"], "partner_role": idef.get("partner_role", ""), "reason": row.get("reason") or "", "older": row.get("older") or []}
+        fill = {"disposition": disp, "member_role": idef["member_role"], "partner_role": idef.get("partner_role", ""), "reason": reason, "older": row.get("older") or [],
+                "data_flags": row.get("data_flags") or []}      # #2637 C8
         if disp == "observed":
             fill["senses"] = row.get("findings") or []
         rows.append({"ledger_id": lid, "fill": fill})
     if not rows and not errors:
         errors.append("the answer holds no row")
     r = _faults(errors, collect, (lambda: lr.record(conn, cfg, run_id, {"collection": name, "step": step, "subgroup": gname, "rows": rows}, keep, collect=collect)) if rows else None)
-    out = {"observed": r["observed"], "nodes": r["nodes"], "rows": len(rows)}
+    out = {"observed": r["observed"], "nodes": r["nodes"], "rows": len(rows), "flags": r.get("flags", 0)}
     if not keep:
         return {**out, "preview": True}
     _check_written(conn, cfg, run_id, name, gname)
@@ -857,8 +961,8 @@ def read_sweep(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathli
         raise ReadError(f"ReadSweep for {gname!r} took {secs} s, more than {lim['read_max_seconds']} s; nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readsweep-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    _write(conn, path, pkg)
-    return {"path": path, "older": len(olds), "chars": chars, "seconds": secs}
+    pid = _write(conn, path, pkg, run_id)
+    return {"path": path, "packet": pid, "older": len(olds), "chars": chars, "seconds": secs}
 
 
 def record_sweep(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -1126,8 +1230,8 @@ def read_evidence(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pat
         raise ReadError(f"ReadEvidence for {gname!r} took {secs} s, more than {lim['read_max_seconds']} s; nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readevidence-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    _write(conn, path, pkg)
-    return {"path": path, "observations": len(batch), "left": len(unread) - len(batch), "passes": chk["passes"], "chars": chars, "seconds": secs}
+    pid = _write(conn, path, pkg, run_id)
+    return {"path": path, "packet": pid, "observations": len(batch), "left": len(unread) - len(batch), "passes": chk["passes"], "chars": chars, "seconds": secs}
 
 
 def record_evidence(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -1333,8 +1437,8 @@ def read_elements(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pat
         raise ReadError(f"the elements package of {gname!r} is {chars} characters, more than {rt['package_max_chars']} (cfg_setting layer.read_types elements.package_max_chars); nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readelements-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    _write(conn, path, pkg)
-    return {"path": path, "to_take_up": len(take), "older": len(older), "earlier": len(earlier), "verses": len(verses), "chars": chars, "seconds": secs, "opened": opened}
+    pid = _write(conn, path, pkg, run_id)
+    return {"path": path, "packet": pid, "to_take_up": len(take), "older": len(older), "earlier": len(earlier), "verses": len(verses), "chars": chars, "seconds": secs, "opened": opened}
 
 
 def record_elements(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -1490,8 +1594,8 @@ def read_behaviours(conn, cfg, run_id: str, name: str, out_dir: pathlib.Path) ->
         raise ReadError(f"the behaviours package of {cname!r} is {chars} characters, more than {rt['package_max_chars']} (cfg_setting layer.read_types behaviours.package_max_chars); nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readbehaviours-{_slug(cname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    _write(conn, path, pkg)
-    out = {"path": path, "to_take_up": len(take), "subgroups": len(subs), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
+    pid = _write(conn, path, pkg, run_id)
+    out = {"path": path, "packet": pid, "to_take_up": len(take), "subgroups": len(subs), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
     if swept:
         out["swept"] = f"{swept['rows']} row(s) of deleted subgroups retired, {swept['observations']} observation(s) removed"
     return out

@@ -50,6 +50,9 @@ printed as section 15 of the config report.
 | The control map | `cfg_control_home` |
 | Domain rule sets | e.g. `cfg_candidate_rule`, `cfg_method_rule`, `cfg_passage`, `cfg_book_order`, `cfg_api`, `cfg_connection` |
 | What a reading refuses | `cfg_setting layer.refusals` (`lib/refusalrules.py`) |
+| How a data error seen at S1 or 2.1 is flagged | `cfg_setting layer.reading` key `data_flag` (the steps, tag, nature and stable-key prefix; `lib/layerreading._plan_flags`, `_write_flags`); the answer item `data_flag` in `layer.answer_items` |
+| How a reading's answer is given | `cfg_setting layer.answer_items` (the items of each read, their place in the answer form and their fields; `lib/readanswer.py`); the packets and answer items themselves are the data tables `read_packet` and `read_answer` |
+| What a run of a reading may do (B:138 audit) | `cfg_setting layer.cycle` (`allowed_shell`, `allowed_tools`, `transcript_dir`; `lib/cycleview.py`) |
 | Audit | `cfg_change_detail` (row level), `cfg_change_log` (whole reloads), `cfg_meta` |
 
 ## 3. How a run reads config

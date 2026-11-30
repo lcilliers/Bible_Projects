@@ -910,6 +910,105 @@ def file_scope(conn, name: str, step: str, data: dict):
     return gs or None
 
 
+def _plan_flags(conn, cfg, s: dict, sd: dict, L: dict, lr: tuple, flags, where: str, errors: list, seen: dict, bases: set) -> list:
+    """The data flags of one ledger row (#2637 C8, researcher 2026-11-30 "Option a"; cfg_setting layer.reading data_flag): each says in words what is wrong in the stored data
+    (RG-16) and names the occurrences it is seen on, which must be occurrences of the row's subject. A flag is not a reading of the word: its occurrences stay in the row's readings
+    too (the exception to LR-02), and the text rules of the row's item apply to it."""
+    df = s.get("data_flag") or {}
+    if sd["key"] not in df.get("steps", []):
+        errors.append(f"{where}: a data flag is recorded only at the steps {df.get('steps', [])} (cfg_setting layer.reading data_flag), not at step {sd['key']}")
+        return []
+    if not isinstance(flags, list):
+        errors.append(f"{where}: data_flags is a list of flags, each with obs_text, basis, grounds and occurrences")
+        return []
+    item, gid, subject = lr[3], lr[4], lr[5]
+    idef = s["items"][item]
+    allnodes = expected_nodes(L, item, gid, subject)
+    byid = {x[0]["vl_id"]: x for x in allnodes}
+    byref = collections.defaultdict(list)
+    for x in allnodes:
+        byref[x[0]["reference"]].append(x)
+    out = []
+    for k, f in enumerate(flags, 1):
+        fw = f"{where} data flag {k}"
+        f = f if isinstance(f, dict) else {}
+        text = (f.get("obs_text") or "").strip()
+        try:
+            recordingpass._validate_obs_text(conn, text)
+        except recordingpass.InvalidObservationText as exc:
+            errors.append(f"{fw}: {exc}")
+        if len(text) < s["min_text_chars"]:
+            errors.append(f"{fw}: the observation text is missing or under {s['min_text_chars']} characters")
+        dup = orec.live_text(conn, text) if text else None
+        own = {r_[0] for r_ in conn.execute("SELECT id FROM ib_observation WHERE stable_key >= ? AND stable_key < ? AND deleted=0", (f"{df.get('key', 'dataflag')}:{lr[0]}:", f"{df.get('key', 'dataflag')}:{lr[0]};"))}
+        if dup and dup["id"] not in own:
+            errors.append(f"{fw}: this description is already live as observation {dup['id']}")
+        if text in seen:
+            errors.append(f"{fw}: the same text as {seen[text]}")
+        seen[text] = fw
+        if f.get("basis") not in bases:
+            errors.append(f"{fw}: basis must be one of {sorted(bases)}")
+        named = f.get("occurrences") or []
+        if named == "all" or named == ["all"]:
+            named = list(byid)
+        nodes = []
+        for n_ in named:
+            hit = [byid[n_]] if n_ in byid else byref.get(n_, [])
+            if not hit:
+                errors.append(f"{fw}: {n_!r} is not an occurrence of {subject}")
+            nodes += hit
+        nodes = list({x[0]["vl_id"]: x for x in nodes}.values())
+        if not nodes:
+            errors.append(f"{fw}: names no occurrence (fill occurrences: occurrence ids or verse references)")
+        else:
+            _text_rules(cfg, conn, s, idef, text, f.get("basis"), f.get("grounds"), nodes, fw, errors)
+        out.append({"text": text, "basis": f.get("basis"), "grounds": (f.get("grounds") or "").strip() or None, "nodes": nodes})
+    return out
+
+
+def _write_flags(conn, s: dict, sd: dict, L: dict, stage: str, run_id: str, plan: list, flags: list, res: dict) -> list[str]:
+    """Write the data flags of the file (#2637 C8): first the live flags of every row the file answers are withdrawn (a row answered again withdraws its earlier observations, LR-02),
+    then each flag is one observation with the tag and nature of cfg_setting layer.reading data_flag and a node on each occurrence it names, with the row's roles. Its stable key
+    (<key>:<ledger id>:<run>:<n>) is outside the row's own range (layer:<ledger id>:), so the row's readings are counted without it."""
+    df = s["data_flag"]
+    pre = df.get("key", "dataflag")
+    problems: list[str] = []
+    for lid in sorted({p["ledger"][0] for p in plan} | {lr[0] for lr, _ in flags}):
+        for (prev,) in conn.execute("SELECT id FROM ib_observation WHERE stable_key >= ? AND stable_key < ? AND deleted=0", (f"{pre}:{lid}:", f"{pre}:{lid};")).fetchall():
+            for (pn,) in conn.execute("SELECT id FROM ib_node WHERE observation_id=? AND deleted=0", (prev,)).fetchall():
+                orec.delete_node(conn, pn, f"re-recorded under ledger row {lid} ({run_id})", None, run_id, WHO)
+            orec.soft_delete_observation(conn, prev, f"re-recorded under ledger row {lid} ({run_id})", None, run_id, WHO)
+            res["flags_withdrawn"] = res.get("flags_withdrawn", 0) + 1
+    for lr, fl in flags:
+        lid, idef = lr[0], s["items"][lr[3]]
+        vlm = _vl(conn, [o["vl_id"] for f in fl for o, _ in f["nodes"]])
+        msrc = recordingpass.normalise_meaning_source(conn, idef.get("meaning_source", "verse-text"))
+        mrole, prole = idef["member_role"], idef.get("partner_role") or idef["member_role"]
+        for k, f in enumerate(fl, 1):
+            pj = {"item": lr[3], "step": sd["key"], "subject": lr[5], "flag": df["tag"], "ledger_id": lid}
+            if f["grounds"]:
+                pj["grounds"] = f["grounds"]
+            oid = conn.execute("INSERT INTO ib_observation (cluster_code, stage, tag, window, obs_text, basis, route, parts, meaning_source, status, stable_key, run_id, created_at, nature) "
+                               "VALUES (NULL,?,?,NULL,?,?,NULL,?,?,'draft',?,?,?,?)",
+                               (stage, df["tag"], f["text"], f["basis"], json.dumps(pj, ensure_ascii=False), msrc, f"{pre}:{lid}:{run_id}:{k}", run_id, _now(), df["nature"])).lastrowid
+            orec.log(conn, oid, None, "created", None, f["text"], f"data flag ({df['tag']}) of ledger row {lid}", None, run_id, WHO)
+            seq = 0
+            for o, role_of in f["nodes"]:
+                v = vlm[o["vl_id"]]
+                cid_ = L["cid"]
+                if role_of == "partner" and len(o.get("collections") or []) == 1 and o["collections"][0] in L["col_ids"]:
+                    cid_ = L["col_ids"][o["collections"][0]]
+                role = mrole if role_of == "member" else prole
+                seq += 1
+                nid = conn.execute("INSERT INTO ib_node (observation_id, strong, verse_reference, surface, morph_code, source_stage, seq, role, reading_id, created_at, verse_lexical_id, collection_id, subgroup_id) "
+                                   "VALUES (?,?,?,?,?,?,?,?,NULL,?,?,?,?)", (oid, v[1], v[2], v[3], v[4], stage, seq, role, _now(), o["vl_id"], cid_, ci.subgroup_for(conn, cid_, v[5], v[1]))).lastrowid
+                orec.log(conn, oid, nid, "node", None, f"added: {v[2]} {v[3]} ({v[1]}) role {role}", f"data flag node of ledger row {lid}", None, run_id, WHO)
+                res["nodes"] += 1
+            problems += settle_nodes(conn, s, oid, run_id, sd["layer"])
+            res["flags"] = res.get("flags", 0) + 1
+    return problems
+
+
 def record(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
     """Check the filled file whole and write it in one savepoint; any problem refuses all. keep=False rolls back (the preview).
     collect=True (CheckAnswer, #2637 X3): nothing is kept, and the record does not stop at the problems of the answer's rows: every row that
@@ -928,7 +1027,7 @@ def record(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False
     roles, bases, routes = set(orec.node_roles(cfg)), set(cfg.enum("ib_observation.basis")), set(cfg.enum("observation_route"))
     minr = s["min_reason_chars"]
     ledger = {r[0]: r for r in _rows(conn, L["cid"], step)}
-    errors, plan, seen = [], [], {}
+    errors, plan, seen, flags = [], [], {}, []
     for i, row in enumerate(data.get("rows", [])):
         where = f"row {i + 1} (ledger {row.get('ledger_id')})"
         lr = ledger.get(row.get("ledger_id"))
@@ -945,6 +1044,8 @@ def record(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False
             continue
         fill = row.get("fill") or row
         disp = fill.get("disposition")
+        if fill.get("data_flags"):      # #2637 C8: a data error seen at S1 or 2.1 is flagged on its occurrences (RG-16), apart from the row's readings (LR-02)
+            flags.append((lr, _plan_flags(conn, cfg, s, sd, L, lr, fill["data_flags"], where, errors, seen, bases)))
         if idef.get("multi") and disp not in ("adopt", "none"):
             senses = fill.get("senses") or fill.get("findings") or []
             if (fill.get("route") or "").strip() and not idef.get("route"):
@@ -1189,6 +1290,8 @@ def record(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False
                 continue
             if collect:
                 conn.execute("RELEASE layer_row")
+        if flags or (s.get("data_flag") and sd["key"] in s["data_flag"].get("steps", [])):
+            node_problems += _write_flags(conn, s, sd, L, stage_of(s, sd), run_id, plan, flags, res)
         if data.get("older"):       # the old observations answered at the top of the file (the sweep, and a step with no row left to carry them), the ledger recording each at once
             gids_ = {p["ledger"][4] for p in plan if p.get("ledger") and p["ledger"][4]} or set(L["scope"] or ())
             node_problems += bv.answer_old(conn, cfg, s, L["cid"], gids_, {o["vl_id"] for o in L["d"]["occurrences"]}, data["older"], sd["key"], run_id)

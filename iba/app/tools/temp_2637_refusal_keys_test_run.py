@@ -47,9 +47,11 @@ def main(db, scratch):
     if pathlib.Path(db).resolve() == LIVE.resolve():
         sys.exit("refused: this test runs on a copy, never the live database")
     scratch = pathlib.Path(scratch)
-    out = [subprocess.run([sys.executable, str(MIG), "--db", db], capture_output=True, text=True) for _ in range(2)]
-    case("K1", "the migration applies on the copy, and a second apply writes nothing",
-         ("applied (run" in out[0].stdout or "already applied: 0" in out[0].stdout) and "already applied: 0" in out[1].stdout, " / ".join((o.stdout + o.stderr).strip()[:150] for o in out))
+    # K1: the registry is in config (the X4 migration was applied 2026-11-26 and later migrations extend it; re-running the archived X4
+    # migration on today's code refuses by design, since its scan meets sites only later migrations key -- #2637 design v2)
+    import sqlite3
+    have = sqlite3.connect(db).execute("SELECT count(*) FROM cfg_setting WHERE key='layer.refusals' AND inactive=0").fetchone()[0]
+    case("K1", "the refusal registry is in config", have == 1, have)
     cfg = Cfg(pathlib.Path(db))
     conn = cfg.conn
     pc = [r[0] for r in conn.execute("SELECT rule_key FROM cfg_method_rule WHERE active=1 AND rule_key LIKE 'PC-0%' ORDER BY rule_key")]
@@ -96,19 +98,25 @@ def main(db, scratch):
          a[0] == msg.split("\n")[0] and a[1].startswith("  [RW-03] row 2") and a[2].startswith("  [PC-02] row 3") and a[3] == "  something no rule names", a)
 
     # K9, K10: real refusals through the handler: the message shown is keyed and read_failure keeps the keys
-    wrong = scratch / "temp-2637-x4-wrong-command.json"
-    wrong.write_text(json.dumps({"command": "ReadSenses", "collection": "boast", "subgroup": "boasting", "rows": []}), encoding="utf-8")
-    o = h.record_words(ctx(cfg, "collection.record_words", File=str(wrong)))
+    # #2637 design v2: answers come from a packet (read_packet), not a file; the same two refusals through the packet route
+    from iba.app.lib import readanswer
+    import base64
+    wrong = readanswer.record_packet(conn, {"command": "ReadSenses", "collection": "boast", "subgroup": "boasting", "answer": {"command": "ReadSenses"}}, [], "TEST")
+    conn.commit()
+    o = h.record_words(ctx(cfg, "collection.record_words", Packet=str(wrong)))
     f = conn.execute("SELECT problems, rule_keys FROM read_failure WHERE run_id=? ORDER BY id DESC LIMIT 1", ("TEST-2637-X4-collection.record_words",)).fetchone()
-    case("K9", "RecordWords given another read's answer: refused, the line keyed [PC-02], read_failure keeps PC-02",
-         o.condition == "refused" and "[PC-02]" in o.message and f is not None and "PC-02" in (f[1] or ""), (o.condition, o.message[:200], f[1] if f else None))
-    ghost = scratch / "temp-2637-x4-ghost-ledger.json"
-    ghost.write_text(json.dumps({"command": "ReadWords", "collection": "boast", "subgroup": "boasting", "step": "S1",
-                                 "rows": [{"ledger_id": 999999999, "fill": {}}]}), encoding="utf-8")
-    o = h.record_words(ctx(cfg, "collection.record_words", File=str(ghost)))
-    case("K10", "RecordWords naming a ledger row the packet did not offer: refused, the line keyed [PC-03]",
+    case("K9", "RecordWords given another read's packet: refused, the line keyed [PC-01], read_failure keeps PC-01",
+         o.condition == "refused" and "[PC-01]" in o.message and f is not None and "PC-01" in (f[1] or ""), (o.condition, o.message[:200], f[1] if f else None))
+    ghost = readanswer.record_packet(conn, {"command": "ReadWords", "collection": "boast", "subgroup": "boasting", "step": "S1", "answer": {
+        "command": "ReadWords", "collection": "boast", "subgroup": "boasting", "rows": [{"ledger_id": 999999999, "word": "x|G0001",
+                                                                                         "readings": [{"kind": "term", "obs_text": "", "basis": "stated | read", "grounds": "", "occurrences": []}], "older": []}]}}, [], "TEST")
+    conn.commit()
+    sets = base64.b64encode(json.dumps(["obs_text=A test reading that names Jer 9:24 for the ghost ledger row of this case.", "basis=read",
+                                        "grounds=let him who boasts", "occurrences=all"]).encode()).decode()
+    h.answer(ctx(cfg, "collection.answer", Packet=str(ghost), Item="reading", Parent="999999999", Set=sets))
+    o = h.record_words(ctx(cfg, "collection.record_words", Packet=str(ghost)))
+    case("K10", "RecordWords on a packet naming a ledger row the unit does not hold: refused, the line keyed [PC-03]",
          o.condition == "refused" and "[PC-03]" in o.message, o.message[:300])
-
     # K11: the historical problem lines of the catalogue (first version of every collection.* escalation), each keyed by the registry
     lines, crash, nxt = [], 0, 0
     heads = [hd.split("{}")[-1].strip() for hd in reg["scan"]["headings"]]

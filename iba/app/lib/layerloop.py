@@ -103,7 +103,7 @@ def next_action(conn, cfg, name: str) -> dict:
            "collection_steps": p["collection_steps"]}
     if not p["subgroups"]:      # not grouped yet: the loop starts with the grouping (stage 2), never with a collection step (#2621)
         out.update({"subgroup": None, "step": "grouping", "state": "open", "what": "the grouping of the surfaces into subgroups (stage 2, from the WordNet tables)",
-                    "commands": [f"{ps} -Action GroupPull -Collection {coll}", f"{ps} -Action GroupRecord -File <the filled grouping file>"]})
+                    "commands": [f"{ps} -Action GroupPull -Collection {coll}", f"{ps} -Action GroupRecord -Packet <the packet GroupPull printed>"]})
         return out
     if cur is None:
         from . import layerreading as lr

@@ -52,7 +52,21 @@ def build(conn, cfg, name: str, subgroup: str | None = None, since: str | None =
                   and (not subgroup or _slug(subgroup) in p.name or p.name.startswith(("group-", "readbehaviours-"))))
     pk = [p for p in mine if any(x.match(p.name) for x in pats)]
     other = [p for p in mine if p not in pk]
-    lines += ["", "## Packages written", ""] + [f"- {p.as_posix()}" for p in pk]
+    q = "SELECT id, command, subgroup, scope, state, created_at FROM read_packet WHERE lower(collection)=lower(?)"
+    args = [coll]
+    if subgroup:
+        q += " AND lower(coalesce(subgroup,''))=lower(?)"
+        args.append(subgroup)
+    if since:
+        q += " AND created_at >= ?"
+        args.append(since)
+    packets = conn.execute(q + " ORDER BY id", args).fetchall()
+    lines += ["", "## Packets served (read_packet)", ""] + [f"- packet {r[0]} {r[5]} {r[1]}" + (f" / {r[2]}" if r[2] else "") + (f" ({r[3]})" if r[3] else "") + f": {r[4]}"
+                                                         for r in packets]
+    if packets:
+        n_items = conn.execute(f"SELECT state, count(*) FROM read_answer WHERE packet_id IN ({','.join('?' * len(packets))}) GROUP BY state", [r[0] for r in packets]).fetchall()
+        lines.append("- answer items: " + (", ".join(f"{s} {n}" for s, n in n_items) or "none"))
+    lines += ["", "## Views written in the working folder", ""] + [f"- {p.as_posix()}" for p in pk]
 
     q = "SELECT created_at, step, kind, subgroup, rule_keys, problems FROM read_failure WHERE collection=?"
     args = [coll]
@@ -75,9 +89,66 @@ def build(conn, cfg, name: str, subgroup: str | None = None, since: str | None =
             s = ln.strip()
             if s and not s.startswith("[") and not any(s.startswith(h) or s.endswith(h) for h in heads):
                 unstated.append(f"{at} {step}: {s[:200]}")
-    ok = not unstated and not crashes and not other
+    calls, audited = transcript_calls(cyc, wd, since)
+    ok = not unstated and not crashes and not other and not calls and audited is not None
     lines += ["", "## Audit (B:138)", "", f"- verdict: {'PASS' if ok else 'FAIL'}",
               f"- refusal lines naming no rule (unstated): {len(unstated)}"] + [f"  - {x}" for x in unstated]
     lines += [f"- crashes: {len(crashes)}"] + [f"  - {x}" for x in crashes]
     lines += [f"- files in the working folder no package command writes: {len(other)}"] + [f"  - {p.as_posix()}" for p in other]
-    return {"lines": lines, "verdict": "pass" if ok else "fail", "unstated": unstated, "crashes": crashes, "other_files": [p.as_posix() for p in other]}
+    if audited is None:
+        lines.append("- tool calls outside the package: NOT AUDITED -- give -Since (the run's start), so the session transcript of the run is read")
+    else:
+        lines.append(f"- tool calls outside the package (session transcripts, {audited} call(s) read): {len(calls)}")
+        lines += [f"  - {x}" for x in calls]
+    return {"lines": lines, "verdict": "pass" if ok else "fail", "unstated": unstated, "crashes": crashes, "other_files": [p.as_posix() for p in other],
+            "calls": calls}
+
+
+def _allowed_shell(cmd: str, pats: list) -> bool:
+    return any(re.fullmatch(p, cmd.strip(), flags=re.S) for p in pats)
+
+
+def transcript_calls(cyc: dict, wd: pathlib.Path, since: str | None) -> tuple[list, int | None]:
+    """#2637 design v2 F4: every tool call of the Claude Code session transcripts in the window that is not a package command. Allowed: a shell
+    command that is one package command with literal parameters (cfg_setting layer.cycle allowed_shell, regular expressions), a Read of a view in
+    the working folder, and the tools of the app itself (allowed_tools). Anything else is listed: a script, a pipe, a variable, a file written by
+    hand. Returns (the calls listed, the number of calls read), or ([], None) where there is no window or no transcript folder."""
+    if not since or not cyc.get("transcript_dir"):
+        return [], None
+    folder = pathlib.Path(cyc["transcript_dir"]).expanduser()
+    if not folder.is_dir():
+        return [], None
+    t0 = datetime.datetime.fromisoformat(since.replace("Z", "+00:00"))
+    shell, tools, views = cyc.get("allowed_shell", []), set(cyc.get("allowed_tools", [])), wd.resolve()
+    out, n = [], 0
+    for f in sorted(folder.glob("*.jsonl")):
+        if datetime.datetime.fromtimestamp(f.stat().st_mtime, datetime.timezone.utc) < t0:
+            continue
+        for line in f.open(encoding="utf-8", errors="replace"):
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            if o.get("type") != "assistant" or o.get("isSidechain"):
+                continue
+            ts = str(o.get("timestamp") or "")
+            if ts < since:
+                continue
+            for c in (o.get("message") or {}).get("content") or []:
+                if not (isinstance(c, dict) and c.get("type") == "tool_use"):
+                    continue
+                n += 1
+                name, inp = c.get("name", ""), c.get("input") or {}
+                if name in tools or any(name.startswith(t[:-1]) for t in tools if t.endswith("*")):
+                    continue
+                if name in ("PowerShell", "Bash") and _allowed_shell(str(inp.get("command", "")), shell):
+                    continue
+                if name == "Read":
+                    try:
+                        if pathlib.Path(str(inp.get("file_path", ""))).resolve().is_relative_to(views) and str(inp.get("file_path", "")).endswith(".md"):
+                            continue
+                    except (OSError, ValueError):
+                        pass
+                what = inp.get("command") or inp.get("file_path") or inp.get("pattern") or json.dumps(inp, ensure_ascii=False)
+                out.append(f"{ts[:19]} {name}: {' '.join(str(what).split())[:160]}")
+    return out, n

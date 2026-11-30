@@ -36,30 +36,32 @@
       LayerRecord -File <filled working file> [-Check]   check the file whole and write its observations, nodes and ledger answers in one transaction
       LayerNext -Collection <name>   say what to do next in the layered reading, from the ledger alone: the subgroup in flight, the step, its state and the verbs; a step of a subgroup is refused while another subgroup is further through its loop and not finished (escalation #2538)
       ReadWords -Collection <name> -Subgroup <name>   the package of the next words of one subgroup to read (step S1): the instruction of this read from cfg_setting layer.read_types, only these words' occurrences, verses and lexicon, and the answer to fill; opens S1 for the subgroup if needed (escalation #2538)
-      CheckAnswer -File <answer>          every check of the answer's Record command at once, each problem with its rule; nothing written (#2637 X3)
+      Answer -Packet <n> -Item <item> [-Parent <id>] -Set 'field=value',...   stage one answer item of a packet (read_answer), its own checks first; -AnswerId <n> replaces, -AnswerId <n> -Withdraw withdraws (#2637)
+      AnswerList -Packet <n>               the items staged on a packet and what it still asks for
+      CheckAnswer -Packet <n>              every check of the packet's Record command at once on the staged items, each problem with its rule; nothing written (#2637)
       Cycle -Collection <name> [-Subgroup <name>] [-Since <ISO time>]   the reading cycle and the B:138 audit of a run, as a report (#2637 X6, X7)
-      RecordWords -File <answer> [-Check]   check a filled ReadWords answer whole, write it through the recorder, validate the subgroup's rows and print the next command (escalation #2538)
+      RecordWords -Packet <n> [-Check]   check the ReadWords answer staged on the packet whole, write it through the recorder, validate the subgroup's rows and print the next command (escalation #2538)
       ReadSenses -Collection <name> -Subgroup <name>   the package of the senses of one subgroup (step 1.1): the instruction, every B1 observation of the subgroup with its occurrences, the sense head and meaning range of each code, the older observations, and the answer to fill; opens 1.1 for the subgroup if needed (escalation #2538)
-      RecordSenses -File <answer> [-Check]   check a filled ReadSenses answer whole (each B1 observation carried by one sense), write it through the recorder, validate the subgroup's 1.1 row and print the next command (escalation #2538)
+      RecordSenses -Packet <n> [-Check]   check the ReadSenses answer staged on the packet whole (each B1 observation carried by one sense), write it through the recorder, validate the subgroup's 1.1 row and print the next command (escalation #2538)
       ReadEnrichment -Collection <name> -Subgroup <name>   the package of the enrichment of one subgroup (step 1.2): the instruction, every 1.1 sense with its codes and occurrences, the lexicon of every code, the older observations, and the answer to fill; opens 1.2 for the subgroup if needed (escalation #2538)
-      RecordEnrichment -File <answer> [-Check]   check a filled ReadEnrichment answer whole (one enrichment for each sense), write it through the recorder, validate the subgroup's 1.2 row and print the next command (escalation #2538)
+      RecordEnrichment -Packet <n> [-Check]   check the ReadEnrichment answer staged on the packet whole (one enrichment for each sense), write it through the recorder, validate the subgroup's 1.2 row and print the next command (escalation #2538)
       ReadStructure -Collection <name> -Subgroup <name> [-Item double-meaning|qualifier|entity|direction|pairing]   the package of the next rows of step 2.1 of one subgroup, one item at a time: what each row asks, its occurrences, the WordNet control of a pairing, the older observations, the verses with their stored structure and the 1.1 senses; opens 2.1 for the subgroup if needed (escalation #2538)
-      RecordStructure -File <answer> [-Check]   check a filled ReadStructure answer whole, write it through the recorder, validate the subgroup's rows and print the next command (escalation #2538)
+      RecordStructure -Packet <n> [-Check]   check the ReadStructure answer staged on the packet whole, write it through the recorder, validate the subgroup's rows and print the next command (escalation #2538)
       ReadSweep -Collection <name> -Subgroup <name>   the sweep (B4) after the 2.1 rows of a subgroup: the package of its older observations still unmarked, to judge by content; with none left, the sweep is answered as such (escalation #2538)
-      RecordSweep -File <answer> [-Check]   check a filled ReadSweep answer whole (keep with its marker, delete_neither or defer, each with its reason), write it, validate the sweep (escalation #2538)
+      RecordSweep -Packet <n> [-Check]   check the ReadSweep answer staged on the packet whole (keep with its marker, delete_neither or defer, each with its reason), write it, validate the sweep (escalation #2538)
       ReadEvidence -Collection <name> -Subgroup <name>   the evidence validation (B5) after the sweep: the code checks and the package of the next evidence observations not yet read, to judge for truth and coherence (escalation #2538)
-      RecordEvidence -File <answer> [-Check]   check a filled ReadEvidence answer whole (true, or repair with the actions of the validation), write it, validate the gate when all is read and the checks pass (escalation #2538)
+      RecordEvidence -Packet <n> [-Check]   check the ReadEvidence answer staged on the packet whole (true, or repair with the actions of the validation), write it, validate the gate when all is read and the checks pass (escalation #2538)
       ReadElements -Collection <name> -Subgroup <name>   step 3.1 of a subgroup (C1, stage 4): the package of its evidence observations to take up, the older inner-being observations to answer, its verses and meaning by code; opens 3.1 for the subgroup if needed (escalation #2538)
-      RecordElements -File <answer> [-Check]   check a filled ReadElements answer whole and write it through the recorder of stage 4; validate the 3.1 row; print the next command (escalation #2538)
+      RecordElements -Packet <n> [-Check]   check the ReadElements answer staged on the packet whole and write it through the recorder of stage 4; validate the 3.1 row; print the next command (escalation #2538)
       SweepSuperseded -Collection <name> [-Check]   the close of 3.1 for the collection: every live ledger row of a deleted subgroup retired and the observations under it removed (logged; named snapshot first); ReadBehaviours waits for it (escalation #2538)
       ReadBehaviours -Collection <name>   step 3.2 of the collection (C2): the package of every inner-being observation of the collection (the 3.1 findings of its subgroups and the older ones kept as inner being) with its subgroups and occurrences; opens 3.2 if needed (escalation #2538)
-      RecordBehaviours -File <answer> [-Check]   check a filled ReadBehaviours answer whole and write it through the recorder of stage 4 (at least one behaviour, every observation gathered or declared not gathered); validate the 3.2 row; print the next command (escalation #2538)
+      RecordBehaviours -Packet <n> [-Check]   check the ReadBehaviours answer staged on the packet whole and write it through the recorder of stage 4 (at least one behaviour, every observation gathered or declared not gathered); validate the 3.2 row; print the next command (escalation #2538)
       ReleaseDeadTraces [-Check]   every live trace node that points at a deleted observation, in any collection, dropped with its reason and logged on its holder; a named snapshot first; -Check counts (escalation #2618)
       LayerCheck -Collection <name>   validate every answered row against the tables, set validated, write the report; names what is open, failed or missing
       NodeGroups [-Check]   set the group on the live nodes from the collection index
       GroupPull  -Collection <name>   write the working file for grouping the surfaces of a collection by their dictionary meaning (stage 2): one row for each row of the index with the evidence of the
                  Strong's meaning of its codes (#2509)
-      GroupRecord -File <filled working file> [-Check]   check the file whole and write the groups (each with the meaning its surfaces share) and the placements in one transaction; a surface whose
+      GroupRecord -Packet <n> [-Check]   check the grouping staged on the packet (items group, placement) whole and write the groups (each with the meaning its surfaces share) and the placements in one transaction; a surface whose
                  meaning is not the one the collection gathers is set aside with its reason; writes the scrutiny report
       IndexCheck   the checks of the index (a member with no row, a surface that left, a surface in two collections, duplicates, the split rule, placements, stale shared flags);
                 writes a report under surfaces.exports_root (#2503)
@@ -90,7 +92,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Status', 'Links', 'Show', 'Export', 'ExportMembers', 'ExportSurfaces', 'Evidence', 'Set', 'Merge', 'Seed', 'Ask', 'Gather', 'AttachPhrases', 'Index', 'Subgroup', 'IndexCheck', 'LayerOpen', 'LayerPull', 'LayerRecord', 'LayerCheck', 'LayerNext', 'ReadWords', 'RecordWords', 'ReadSenses', 'RecordSenses', 'ReadEnrichment', 'RecordEnrichment', 'ReadStructure', 'RecordStructure', 'ReadSweep', 'RecordSweep', 'ReadEvidence', 'RecordEvidence', 'ReadElements', 'RecordElements', 'SweepSuperseded', 'ReadBehaviours', 'RecordBehaviours', 'CheckAnswer', 'Cycle', 'ReleaseDeadTraces', 'NodeGroups', 'GroupPull', 'GroupRecord', 'ValidatePull', 'ValidateRecord', 'ValidateCheck')]
+    [ValidateSet('Status', 'Links', 'Show', 'Export', 'ExportMembers', 'ExportSurfaces', 'Evidence', 'Set', 'Merge', 'Seed', 'Ask', 'Gather', 'AttachPhrases', 'Index', 'Subgroup', 'IndexCheck', 'LayerOpen', 'LayerPull', 'LayerRecord', 'LayerCheck', 'LayerNext', 'ReadWords', 'RecordWords', 'ReadSenses', 'RecordSenses', 'ReadEnrichment', 'RecordEnrichment', 'ReadStructure', 'RecordStructure', 'ReadSweep', 'RecordSweep', 'ReadEvidence', 'RecordEvidence', 'ReadElements', 'RecordElements', 'SweepSuperseded', 'ReadBehaviours', 'RecordBehaviours', 'CheckAnswer', 'Answer', 'AnswerList', 'Cycle', 'ReleaseDeadTraces', 'NodeGroups', 'GroupPull', 'GroupRecord', 'ValidatePull', 'ValidateRecord', 'ValidateCheck')]
     [string] $Action,
     [string[]] $Collection,
     [string] $Verse,
@@ -108,6 +110,11 @@ param(
     [string] $Item,
     [string] $File,
     [string] $Since,
+    [string] $Packet,
+    [string] $Parent,
+    [string] $AnswerId,
+    [string[]] $Set,
+    [switch] $Withdraw,
     [switch] $Isolate,
     [switch] $Check,
     [switch] $Trace
@@ -122,14 +129,17 @@ $RepoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScript
 Set-Location $RepoRoot
 . $PSScriptRoot\_lib\Notify.ps1
 
-$stepMap = @{ Status = 'collection.status'; Links = 'collection.links'; Show = 'collection.show'; Export = 'collection.export'; ExportMembers = 'collection.export_members'; ExportSurfaces = 'collection.export_surfaces'; Evidence = 'collection.evidence'; Set = 'collection.set'; Merge = 'collection.merge'; Seed = 'collection.seed'; Ask = 'collection.ask'; Gather = 'collection.gather'; AttachPhrases = 'collection.attach_phrases'; Index = 'collection.index'; Subgroup = 'collection.subgroup'; IndexCheck = 'collection.index_check'; LayerOpen = 'collection.layer_open'; LayerPull = 'collection.layer_pull'; LayerRecord = 'collection.layer_record'; LayerCheck = 'collection.layer_check'; LayerNext = 'collection.layer_next'; ReadWords = 'collection.read_words'; RecordWords = 'collection.record_words'; ReadSenses = 'collection.read_senses'; RecordSenses = 'collection.record_senses'; ReadEnrichment = 'collection.read_enrichment'; RecordEnrichment = 'collection.record_enrichment'; ReadStructure = 'collection.read_structure'; RecordStructure = 'collection.record_structure'; ReadSweep = 'collection.read_sweep'; RecordSweep = 'collection.record_sweep'; ReadEvidence = 'collection.read_evidence'; RecordEvidence = 'collection.record_evidence'; ReadElements = 'collection.read_elements'; RecordElements = 'collection.record_elements'; SweepSuperseded = 'collection.sweep_superseded'; ReadBehaviours = 'collection.read_behaviours'; RecordBehaviours = 'collection.record_behaviours'; CheckAnswer = 'collection.check_answer'; Cycle = 'collection.cycle'; ReleaseDeadTraces = 'collection.release_dead_traces'; NodeGroups = 'collection.node_groups'; GroupPull = 'collection.group_pull'; GroupRecord = 'collection.group_record'; ValidatePull = 'collection.validate_pull'; ValidateRecord = 'collection.validate_record'; ValidateCheck = 'collection.validate_check' }
+$stepMap = @{ Status = 'collection.status'; Links = 'collection.links'; Show = 'collection.show'; Export = 'collection.export'; ExportMembers = 'collection.export_members'; ExportSurfaces = 'collection.export_surfaces'; Evidence = 'collection.evidence'; Set = 'collection.set'; Merge = 'collection.merge'; Seed = 'collection.seed'; Ask = 'collection.ask'; Gather = 'collection.gather'; AttachPhrases = 'collection.attach_phrases'; Index = 'collection.index'; Subgroup = 'collection.subgroup'; IndexCheck = 'collection.index_check'; LayerOpen = 'collection.layer_open'; LayerPull = 'collection.layer_pull'; LayerRecord = 'collection.layer_record'; LayerCheck = 'collection.layer_check'; LayerNext = 'collection.layer_next'; ReadWords = 'collection.read_words'; RecordWords = 'collection.record_words'; ReadSenses = 'collection.read_senses'; RecordSenses = 'collection.record_senses'; ReadEnrichment = 'collection.read_enrichment'; RecordEnrichment = 'collection.record_enrichment'; ReadStructure = 'collection.read_structure'; RecordStructure = 'collection.record_structure'; ReadSweep = 'collection.read_sweep'; RecordSweep = 'collection.record_sweep'; ReadEvidence = 'collection.read_evidence'; RecordEvidence = 'collection.record_evidence'; ReadElements = 'collection.read_elements'; RecordElements = 'collection.record_elements'; SweepSuperseded = 'collection.sweep_superseded'; ReadBehaviours = 'collection.read_behaviours'; RecordBehaviours = 'collection.record_behaviours'; CheckAnswer = 'collection.check_answer'; Answer = 'collection.answer'; AnswerList = 'collection.answer_list'; Cycle = 'collection.cycle'; ReleaseDeadTraces = 'collection.release_dead_traces'; NodeGroups = 'collection.node_groups'; GroupPull = 'collection.group_pull'; GroupRecord = 'collection.group_record'; ValidatePull = 'collection.validate_pull'; ValidateRecord = 'collection.validate_record'; ValidateCheck = 'collection.validate_check' }
 $stepId = $stepMap[$Action]
 $runId = "RUN-$(Get-Date -Format 'yyyyMMdd_HHmmss_fff')-COLLECTIONBUILD"
 
 $paramArgs = @()
-foreach ($p in @('Collection', 'Verse', 'Word', 'Name', 'Surface', 'Limit', 'Status', 'Reason', 'From', 'Into', 'Strong', 'Step', 'Subgroup', 'Item', 'File', 'Since')) {
+foreach ($p in @('Collection', 'Verse', 'Word', 'Name', 'Surface', 'Limit', 'Status', 'Reason', 'From', 'Into', 'Strong', 'Step', 'Subgroup', 'Item', 'File', 'Since', 'Packet', 'Parent', 'AnswerId')) {
     if ($PSBoundParameters.ContainsKey($p)) { $paramArgs += @('--param', "$p=$($PSBoundParameters[$p] -join ',')") }
 }
+# #2637 design v2: the fields of an answer item pass whole, UTF-8 JSON in base64, so no text is split at a comma or re-quoted on the way to Python
+if ($PSBoundParameters.ContainsKey('Set')) { $paramArgs += @('--param', "Set=$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @($Set) -Compress))))") }
+if ($Withdraw) { $paramArgs += @('--param', 'Withdraw=true') }
 if ($Check) { $paramArgs += @('--param', 'Check=true') }
 if ($Isolate) { $paramArgs += @('--param', 'Isolate=true') }
 
