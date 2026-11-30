@@ -110,8 +110,8 @@ def _allowed_shell(cmd: str, pats: list) -> bool:
 
 def transcript_calls(cyc: dict, wd: pathlib.Path, since: str | None) -> tuple[list, int | None]:
     """#2637 design v2 F4: every tool call of the Claude Code session transcripts in the window that is not a package command. Allowed: a shell
-    command that is one package command with literal parameters (cfg_setting layer.cycle allowed_shell, regular expressions), a Read of a view in
-    the working folder, and the tools of the app itself (allowed_tools). Anything else is listed: a script, a pipe, a variable, a file written by
+    command that is one package command with literal parameters (cfg_setting layer.cycle allowed_shell, regular expressions), a Read or a Grep
+    (layer.cycle view_tools) of one view (.md) in the working folder, and the tools of the app itself (allowed_tools). Anything else is listed: a script, a pipe, a variable, a file written by
     hand. Returns (the calls listed, the number of calls read), or ([], None) where there is no window or no transcript folder."""
     if not since or not cyc.get("transcript_dir"):
         return [], None
@@ -120,6 +120,7 @@ def transcript_calls(cyc: dict, wd: pathlib.Path, since: str | None) -> tuple[li
         return [], None
     t0 = datetime.datetime.fromisoformat(since.replace("Z", "+00:00"))
     shell, tools, views = cyc.get("allowed_shell", []), set(cyc.get("allowed_tools", [])), wd.resolve()
+    view_tools = set(cyc.get("view_tools") or ["Read"])
     out, n = [], 0
     for f in sorted(folder.glob("*.jsonl")):
         if datetime.datetime.fromtimestamp(f.stat().st_mtime, datetime.timezone.utc) < t0:
@@ -143,9 +144,10 @@ def transcript_calls(cyc: dict, wd: pathlib.Path, since: str | None) -> tuple[li
                     continue
                 if name in ("PowerShell", "Bash") and _allowed_shell(str(inp.get("command", "")), shell):
                     continue
-                if name == "Read":
+                if name in view_tools:      # #2637 G3 (researcher 2026-11-30, option a): a Read, or a search (Grep), of one packet view in the working folder
+                    vp = str(inp.get("file_path") or inp.get("path") or "")
                     try:
-                        if pathlib.Path(str(inp.get("file_path", ""))).resolve().is_relative_to(views) and str(inp.get("file_path", "")).endswith(".md"):
+                        if vp and pathlib.Path(vp).resolve().is_relative_to(views) and vp.endswith(".md"):
                             continue
                     except (OSError, ValueError):
                         pass

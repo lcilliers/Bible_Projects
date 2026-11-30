@@ -10,6 +10,12 @@ B3 (2.1, with the sweep of the unmarked and the evidence validation), C1 (3.1); 
 """
 from __future__ import annotations
 
+def psq(v) -> str:
+    """#2637 G1 (researcher 2026-11-30, option a): a parameter value printed into a command, in PowerShell single quotes (a quote inside doubled),
+    so the printed command is one the Cycle audit allows (cfg_setting layer.cycle allowed_shell refuses double quotes)."""
+    return "'" + str(v).replace("'", "''") + "'"
+
+
 def _steps(cfg):
     """(loop steps, collection steps, {step: description}) from cfg_setting layer.reading, in its order: a step whose items are the collection's own (collection-gathering, interworking) is a collection step;
     every other step is passed by each subgroup in turn. Nothing about the steps is held in this code (governance.rules_must_be_config_driven)."""
@@ -152,12 +158,12 @@ def _read_commands(conn, cfg, cid: int, gid: int, step: str, state: str, ps: str
         todo = [i for i in items if i in pending and i in by_item][:1]
     if not todo:
         return []
-    where = f' -Subgroup "{sub}"' if sub else ""      # a collection step (3.2) is the collection's own and takes no subgroup
+    where = f" -Subgroup {psq(sub)}" if sub else ""      # a collection step (3.2) is the collection's own and takes no subgroup
     return [f'{ps} -Action {by_item[todo[0]]} -Collection {coll}{where}   (writes the package of the next {todo[0]} row(s); read it, fill its answer, then the matching Record command named in the package)']
 
 
 def _commands(ps: str, coll: str, step: str, sub, state: str) -> list[str]:
-    sg = f' -Subgroup "{sub}"' if sub else ""
+    sg = f" -Subgroup {psq(sub)}" if sub else ""
     if state == "none":
         return [f'{ps} -Action LayerOpen -Collection {coll} -Step {step}{sg}', f'{ps} -Action LayerPull -Collection {coll} -Step {step}{sg}']
     if state == "open":

@@ -27,6 +27,7 @@ import pathlib
 import re
 import time
 
+from . import layerloop
 from . import layerreading as lr
 from . import refusalrules
 from . import scanguard as sg
@@ -392,7 +393,7 @@ def _next(conn, cid: int, gid: int, name: str, gname: str, step: str, again: str
     """The next command once an answer is recorded: `again` while any row of the step is open or failed its check, then `then`. Older observations of the step open on no row's occurrences
     are named: no package of the step carries them."""
     rows = [r for r in lr._rows(conn, cid, step) if r[4] == gid and r[6] != "retired"]
-    cmd = f".\\iba\\app\\ps\\Collection-Build.ps1 -Collection {name} -Subgroup '{gname}'"
+    cmd = f".\\iba\\app\\ps\\Collection-Build.ps1 -Collection {name} -Subgroup {layerloop.psq(gname)}"
     if any(r[3] != lr.bv.OLD_ITEM and (items is None or r[3] in items) and (r[6] == "open" or (r[6] == "observed" and not r[9])) for r in rows):
         return f"{cmd} -Action {again}"
     left = sum(1 for r in rows if r[3] == lr.bv.OLD_ITEM and r[6] == "open")
@@ -1318,7 +1319,7 @@ def record_evidence(conn, cfg, run_id: str, data: dict, keep: bool, collect: boo
 
 def next_after_gate(conn, cid: int, gid: int, name: str, gname: str) -> str:
     """The next command at the end of step 2.1: ReadSweep until the sweep row is validated, then ReadEvidence until the evidence-validation row is, then step 3.1 of the subgroup."""
-    cmd = f".\\iba\\app\\ps\\Collection-Build.ps1 -Collection {name} -Subgroup '{gname}'"
+    cmd = f".\\iba\\app\\ps\\Collection-Build.ps1 -Collection {name} -Subgroup {layerloop.psq(gname)}"
     sw, ev = _gate_row(conn, cid, gid, SWEEP_ITEM), _gate_row(conn, cid, gid, EVIDENCE_ITEM)
     if sw is None or not (sw[6] == "observed" and sw[9]):
         return f"{cmd} -Action ReadSweep"
@@ -1422,7 +1423,7 @@ def read_elements(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pat
            "to_take_up": take, "may_rest_on_besides": besides, "older_inner_being": older, "earlier_readings": earlier, "occurrences": occ, "verses": verses,
            "answer": {"command": "ReadElements", "collection": L["name"], "subgroup": gname, "ledger_id": row[0],
                       "findings": [{"key": "f1", "kind": "", "text": "", "basis": "read | stated", "parts": {"item": " | ".join(idef["uses"]), "grounds": ""},
-                                    "rests_on": ["<ids of the observations it rests on>"], "role": "<the node role of the words they cover>", "roles": {},
+                                    "rests_on": ["<ids of the observations it rests on>"], "role": "<the node role of the words they cover>", "roles": {}, "route": " | ".join(lr.orec.allowed_values(cfg)["route"]),
                                     "read_back": []}],
                       "not_used": {}, "older": [{"observation": o["observation"], "action": " | ".join(lr.bv.ACTIONS), "reason": ""} for o in older if not o["answered_before"]],
                       "existing": [{"observation": o["observation"], "action": "accept | modify | delete | merge | leave", "reason": ""} for o in earlier]}}
@@ -1577,7 +1578,7 @@ def read_behaviours(conn, cfg, run_id: str, name: str, out_dir: pathlib.Path) ->
            "to_take_up": take, "older_unsettled": older,
            "answer": {"command": "ReadBehaviours", "collection": cname, "ledger_id": row[0], "disposition": "observed | none", "reason": "",
                       "findings": [{"key": "b1", "kind": "", "text": "", "basis": "read | stated", "parts": {"item": "flag", "flag_type": "discovery", "grounds": ""},
-                                    "rests_on": ["<ids of the observations this behaviour gathers>"], "role": "<the node role of the words they cover>", "roles": {},
+                                    "rests_on": ["<ids of the observations this behaviour gathers>"], "role": "<the node role of the words they cover>", "roles": {}, "route": " | ".join(lr.orec.allowed_values(cfg)["route"]),
                                     "read_back": []}],
                       "not_gathered": {}, "older": [{"observation": o["observation"], "action": " | ".join(lr.bv.ACTIONS), "reason": ""} for o in older], "existing": []}}
     if "(no subgroup on its nodes)" in by_sub:
