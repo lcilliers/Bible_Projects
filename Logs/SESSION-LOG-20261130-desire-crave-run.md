@@ -35,5 +35,5 @@ Session id: 8f4df842-0565-4356-9415-3f687e2c8231 (run)
 ## 6. Git
 
 - branch: main
-- commit: (recorded at commit)
-- push: (recorded at push)
+- commit: 969ba0a9c5d2006fd4a315f458aab57fe6261f7a (session 20261130: desire subgroup crave run through S1 to 3.1)
+- push: 34673d0d..969ba0a9  main -> main (https://github.com/lcilliers/Bible_Projects.git)
