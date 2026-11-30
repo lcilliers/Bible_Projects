@@ -43,4 +43,5 @@ Session id: bf435b31-608f-4460-827f-50cf04cb9297 (standard)
 - branch: main
 - commit: 4dcc948f171272df3c96c260405b18262b2afe7e (session 20261130: harden read live as the B:138 unaided run of #2637 ...)
 - push: `To https://github.com/lcilliers/Bible_Projects.git` / `dfa200db..4dcc948f  main -> main`
+- second close: commit eac2c0d005fb3b910736a1f801c7836714467e0a (#2637 v37 recorded); push `a197bf43..eac2c0d0  main -> main`
 - not committed: iba/app/db/archive/iba-pre-rollback-thought-rerun-20261125.db and iba/app/db/archive/iba-restore-point-20261124T152322Z.db (about 1 GB each, from earlier sessions; database files are not tracked)
