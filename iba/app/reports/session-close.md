@@ -1,10 +1,10 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T16:39:56Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-30T16:57:28Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `e08a453a-0fd9-4e0e-94e6-6d6b3f58a475` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T16:30:07Z; window base commit `b9217bbfa18d939f6fc9c4ae2028c6ce0d117094`
-- compliance file: `Logs/compliance/COMPLIANCE-20261130-e08a453a.md`; session log: `Logs/SESSION-LOG-20261130-desire-desirable-run.md`
-- **open findings: 0**; cleared by disposition: 1
+- session: `64cfbf8f-c25a-4868-9620-1c84cfe5c1a3` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T16:44:29Z; window base commit `b50b035da6e67828e2f366510ac7926dc149670b`
+- compliance file: `Logs/compliance/COMPLIANCE-20261130-64cfbf8f.md`; session log: `Logs/SESSION-LOG-20261130-desire-desire-run.md`
+- **open findings: 0**; cleared by disposition: 2
 
 
 ## Contents
@@ -43,7 +43,9 @@ _no finding_
 <a id="sc3-researchers-words-recorded"></a>
 ## SC3 Researcher's words recorded
 
-_no finding_
+- cleared `SC3:e409d716`: researcher message 2026-11-30T16:44 is in no escalation comment written this session: "Task (from the session that started this one):
+Background (from the session that started this one):
+Escalation #2645 is the run of the desire collection through" -- disposition: no record needed: the message is the brief from the session that started this one, not a researcher message; its instruction start-run 2645 continue is quoted verbatim on #2645 v30 and v32
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
@@ -89,4 +91,4 @@ _no finding_
 
 _no finding_
 
-- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T16:30:07Z is FAIL: 2 unstated refusal(s), 0 crash(es), 0 other file(s), 58 call(s) outside the package (2026-11-30T16:30:09 Skill: {"skill": "start-run", "args": "2645 continue"}; 2026-11-30T16:30:12 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T16:30:14 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
+- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T16:44:29Z is FAIL: 0 unstated refusal(s), 0 crash(es), 0 other file(s), 20 call(s) outside the package (2026-11-30T16:44:37 Skill: {"skill": "start-run", "args": "2645 continue"}; 2026-11-30T16:44:38 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T16:44:40 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
