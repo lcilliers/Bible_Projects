@@ -1,6 +1,6 @@
 """temp_2637_g1g3_test_run.py -- #2637 v35 gaps G1-G3 (researcher 2026-11-30 "Approve all as recommended", option a of each).
 
-Runs on a COPY of iba.db: applies migration encode_2637_g1g3_v1_20261130 (and again, to show it writes nothing), then
+Runs on a COPY of iba.db: checks that migration encode_2637_g1g3_v1_20261130, applied live, is in the copy's config (#2652), then
   G1  the commands LayerNext prints for every collection with a subgroup in flight, and the printed forms for a plain name and a name with an
       apostrophe, are each one command layer.cycle allowed_shell accepts; the double-quoted form it used to print is refused
   G2  takes the unread collection through the grouping to 3.2 with the test reader of temp_2637_answer_table_test_run.py, ONLY through the
@@ -8,15 +8,14 @@ Runs on a COPY of iba.db: applies migration encode_2637_g1g3_v1_20261130 (and ag
       the route is taken by the item, a party finding without it is refused by RG-06, a wrong value is refused, a route on a statement is refused,
       a party finding with its route raises no route refusal; each test finding is withdrawn, and the run goes on to record as before
   G3  the transcript audit (lib/cycleview.transcript_calls) on a made transcript: a Read and a Grep of a view pass; a Grep of the folder, of a
-      package file and outside it, and a Glob, are listed; and on the real window of the harden run (since 2026-11-30T04:54:42Z) with the old
-      and the new layer.cycle: the four Grep calls on views listed before and passed after, the two double-quoted calls listed in both
+      package file and outside it, and a Glob, are listed; and on the real window of the harden run (since 2026-11-30T04:54:42Z) with the
+      current layer.cycle: its Grep calls on views pass, its two double-quoted calls are listed
 Prints only failures and the count (B:20); deletes the view files it causes.
 Usage: python iba/app/tools/temp_2637_g1g3_test_run.py <db copy> [collection]
 """
 import json
 import pathlib
 import re
-import subprocess
 import sys
 import tempfile
 
@@ -100,14 +99,16 @@ def g2_probe(cfg, pid, command):
 def main(db, coll="taste"):
     if pathlib.Path(db).resolve() == at.LIVE.resolve():
         sys.exit("refused: runs on a copy only")
+    # M1: the migration was applied live 2026-11-30, so a copy already holds it and has no old settings; the copy is checked for it in config instead of
+    # re-running it, and the cases that read the settings before it (M4, G3b, the old half of G3c) are gone (#2652, as temp_2637_answer_table_test_run.py A1)
     import sqlite3
-    ro = sqlite3.connect(f"file:{pathlib.Path(db).as_posix()}?mode=ro", uri=True)      # the copy before the migration: the old settings (B:11, read-only)
-    old_items = json.loads(ro.execute("SELECT value FROM cfg_setting WHERE key='layer.answer_items'").fetchone()[0])
-    old_cyc = json.loads(ro.execute("SELECT value FROM cfg_setting WHERE key='layer.cycle'").fetchone()[0])
+    ro = sqlite3.connect(f"file:{pathlib.Path(db).as_posix()}?mode=ro", uri=True)      # B:11, read-only
+    reg = ro.execute("SELECT 1 FROM cfg_utility WHERE module=?", (MIG.stem,)).fetchone()
+    # G3 judges the views of the real harden run, which sit in the live views folder: read before scratch_folders points the copy elsewhere (#2642)
+    view_dir = json.loads(ro.execute("SELECT value FROM cfg_setting WHERE key='layer.working_dir'").fetchone()[0])
     ro.close()
-    out = [subprocess.run([sys.executable, str(MIG), "--db", db, "--no-snapshot"], capture_output=True, text=True) for _ in range(2)]
-    case("M1 the migration applies and its re-run writes nothing", "applied (run" in out[0].stdout and "already applied: 0" in out[1].stdout,
-         (out[0].stdout[-400:], out[0].stderr[-800:], out[1].stdout[-200:]))
+    case("M1 the g1g3 migration is in config", reg, MIG.stem)
+    at.scratch_folders(db)      # #2642: the copy writes no report or view under _analytics/surfaces
     cfg = Cfg(pathlib.Path(db))
     conn = cfg.conn
     items = json.loads(conn.execute("SELECT value FROM cfg_setting WHERE key='layer.answer_items'").fetchone()[0])
@@ -117,13 +118,7 @@ def main(db, coll="taste"):
          [items[c]["finding"]["fields"] for c in ("ReadElements", "ReadBehaviours")])
     case("M3 layer.cycle view_tools is Read and Grep; B:138 names a Read or a search (Grep) of a packet's view",
          cyc.get("view_tools") == ["Read", "Grep"] and "a Read or a search (Grep) of a packet's view" in b138, (cyc.get("view_tools"), b138[-220:]))
-    for cmd, old in (("ReadElements", old_items), ("ReadBehaviours", old_items)):
-        try:
-            readanswer.parse_fields(old[cmd]["finding"], ["route=A"], {})
-            refused = False
-        except readanswer.AnswerError:
-            refused = True
-        case(f"M4 synthetic: before the change the {cmd} finding refuses route (the gap)", refused)
+    for cmd in ("ReadElements", "ReadBehaviours"):
         case(f"M5 after the change the {cmd} finding takes route", readanswer.parse_fields(items[cmd]["finding"], ["route=A"], {}).get("route") == "A")
 
     # ── G1 ──
@@ -169,7 +164,7 @@ def main(db, coll="taste"):
     case("G2z both the 3.1 and the 3.2 packet were probed", len(probed) == 2, probed)
 
     # ── G3 ──
-    wd = (ROOT / json.loads(conn.execute("SELECT value FROM cfg_setting WHERE key='layer.working_dir'").fetchone()[0])).resolve()
+    wd = (ROOT / view_dir).resolve()
     view = wd / "readelements-x-hardening-20261130t053405.md"
     with tempfile.TemporaryDirectory() as td:
         calls = [("Read", {"file_path": str(view)}), ("Grep", {"pattern": "VIEWGREP", "path": str(view)}),
@@ -179,20 +174,16 @@ def main(db, coll="taste"):
                   "message": {"content": [{"type": "tool_use", "name": n, "input": i} for n, i in calls]}}]
         (pathlib.Path(td) / "s.jsonl").write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
         listed, n = cycleview.transcript_calls({**cyc, "transcript_dir": td}, wd, "2026-11-30T00:00:00Z")
-        listed_old, _ = cycleview.transcript_calls({**old_cyc, "transcript_dir": td}, wd, "2026-11-30T00:00:00Z")
     case("G3a synthetic: a Read and a Grep of a view pass; a Grep of the folder, a package file, a file outside, and a Glob are listed",
          n == 6 and len(listed) == 4 and not any("VIEWGREP" in x for x in listed), listed)
-    case("G3b synthetic: under the old setting the Grep of the view is listed", len(listed_old) == 5 and any("VIEWGREP" in x for x in listed_old), listed_old)
     new, nn = cycleview.transcript_calls(cyc, wd, HARDEN_SINCE)
-    old, no = cycleview.transcript_calls(old_cyc, wd, HARDEN_SINCE)
     # the window runs to now, so it also holds later sessions (this one among them): only the harden run's own calls are judged
-    g_old = [x for x in old if " Grep: " in x and x[:19] < "2026-11-30T05:40:00"]
     g_new = [x for x in new if " Grep: " in x and x[:19] < "2026-11-30T05:40:00"]
     dq = [x for x in new if "PowerShell: .\\iba\\app\\ps\\Collection-Build.ps1 -Action ReadElements" in x and '-Subgroup "' in x]
-    print(f"  (G3c real window since {HARDEN_SINCE}: {no} calls read; harden-run Grep listed: old {len(g_old)}, new {len(g_new)}; double-quoted calls {len(dq)})")
-    for x in g_old + dq:
+    print(f"  (G3c real window since {HARDEN_SINCE}: {nn} calls read; harden-run Grep listed: {len(g_new)}; double-quoted calls {len(dq)})")
+    for x in g_new + dq:
         print("    ", x[:150])
-    case("G3c real: the Grep calls on views the harden run made are listed under the old setting and pass under the new", len(g_old) >= 4 and not g_new, (g_old, g_new))
+    case("G3c real: the Grep calls on views the harden run made pass under the current setting", not g_new, g_new)
     case("G3d real: the two double-quoted ReadElements calls are still listed (G1 fixes what is printed, not what was run)", len(dq) == 2, dq)
 
 

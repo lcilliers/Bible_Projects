@@ -2,7 +2,7 @@
 (outputs/escalation/2637-lean-package-run-v1-20261130.md, researcher 2026-11-30 "Approve as recommended").
 
 Runs on two COPIES of iba.db (never live); on each copy surfaces.exports_root and layer.working_dir are first pointed at a scratch folder (#2642).
-  M   the migration applies and its re-run writes nothing; layer.run_output rules_dir is set; every refusal site is keyed
+  M   the migration, applied live, is in the copy's config (#2653); layer.run_output rules_dir is set; every refusal site is keyed
   A   copy A: the whole test reading of temp_2637_answer_table_test_run.py (grouping to 3.2) passes unchanged; then every packet it served
       points to the rules file of its read (one file for each read, every packet of a read the same version), its views carry the pointer
       and none of the instruction sections, the rules file carries them all; the views shrink; the Read message names the rules file; the
@@ -14,7 +14,6 @@ Usage: python iba/app/tools/temp_2637_lean_l3_test_run.py <db copy A> <db copy B
 """
 import json
 import pathlib
-import subprocess
 import sys
 import tempfile
 
@@ -35,9 +34,10 @@ SECTIONS = ("## What to do", "## Refused when (by rule)", "## Limits", "## The r
 def prepare(db):
     if pathlib.Path(db).resolve() == at.LIVE.resolve():
         sys.exit("refused: runs on a copy only")
-    out = [subprocess.run([sys.executable, str(MIG), "--db", db, "--no-snapshot"], capture_output=True, text=True) for _ in range(2)]
     import sqlite3
     c = sqlite3.connect(db)
+    # the migration was applied live 2026-11-30, so a copy already holds it: checked in config, not re-run (#2653, as #2652)
+    out = c.execute("SELECT 1 FROM cfg_utility WHERE module=?", (MIG.stem,)).fetchone()
     for k in ("surfaces.exports_root", "layer.working_dir"):
         d = SCRATCH / pathlib.Path(db).stem / k
         d.mkdir(parents=True, exist_ok=True)
@@ -49,8 +49,7 @@ def prepare(db):
 
 def run_a(db, coll):
     out = prepare(db)
-    case("M1 the migration applies and its re-run writes nothing", "applied (run" in out[0].stdout and "already applied: 0" in out[1].stdout,
-         (out[0].stdout[-400:], out[0].stderr[-800:], out[1].stdout[-200:]))
+    case("M1 the migration is in config", out, MIG.stem)
     cfg = Cfg(pathlib.Path(db))
     conn = cfg.conn
     case("M2 layer.run_output rules_dir is rules", json.loads(conn.execute("SELECT value FROM cfg_setting WHERE key='layer.run_output'").fetchone()[0]).get("rules_dir") == "rules")

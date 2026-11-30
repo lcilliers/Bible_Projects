@@ -10,7 +10,8 @@ shown here: the start routine delivers them.
 
 The first time a call touches a rule (or a tool usage) not yet shown in this session, the call is
 refused once and the reason carries the full text from the database. The same call, re-issued,
-passes. What was shown is kept in .claude/.rules-shown.json for the current session only.
+passes. What was shown is kept per session in .claude/rules-shown/<session_id>.json (#2649), so
+sessions running at the same time do not reset each other's list.
 
 An internal error (no database, a locked database) allows the call and is logged to
 .claude/.rules-at-point-of-use.log, so a broken check never blocks all work. IBA_RULES_DB overrides
@@ -210,8 +211,11 @@ def main() -> None:
         if drop:      # #2637 L1: a run session reads the rules of each read in its rules file (L3) and the run procedure in /start-run
             rules = [r for r in rules if r[0].partition(":")[0] not in drop]
             usage = [] if "usage" in drop else usage
-        state_path = root / ".claude" / ".rules-shown.json"
         session = payload.get("session_id", "")
+        # #2649: one state file per session, so sessions running at the same time keep their own shown lists (as .claude/session-boundary/)
+        state_dir = root / ".claude" / "rules-shown"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        state_path = state_dir / f"{re.sub(r'[^A-Za-z0-9-]', '_', session) or 'no-session'}.json"
         try:
             state = json.loads(state_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):

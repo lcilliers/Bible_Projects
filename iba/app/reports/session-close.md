@@ -1,10 +1,10 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T13:07:37Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-30T15:46:18Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `5a5dd69d-a301-4042-bb69-23ff050a7ea8` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T12:58:41Z; window base commit `b3241e250ce7327109ed6e097bb9ca800e2489bd`
-- compliance file: `Logs/compliance/COMPLIANCE-20261130-5a5dd69d.md`; session log: `Logs/SESSION-LOG-20261130-desire-debauchery-run.md`
-- **open findings: 0**; cleared by disposition: 1
+- session: `11f7c20b-1023-4f50-b9a4-2d108a91a1b7` (CLAUDE_CODE_SESSION_ID; mode developer); started 2026-11-30T15:19:57Z; window base commit `0972438e5340b9a0b0891c056a4d42e60f8d755a`
+- compliance file: `Logs/compliance/COMPLIANCE-20261130-11f7c20b.md`; session log: `Logs/SESSION-LOG-20261130-dev-copy-tests-and-hook.md`
+- **open findings: 0**; cleared by disposition: 9
 
 
 ## Contents
@@ -43,7 +43,15 @@ _no finding_
 <a id="sc3-researchers-words-recorded"></a>
 ## SC3 Researcher's words recorded
 
-_no finding_
+- cleared `SC3:643bccc5`: researcher message 2026-11-30T15:22 is too short to be matched; name where it is recorded: "Start with #2642" -- disposition: recorded in #2642 v4
+- cleared `SC3:9aab1678`: researcher message 2026-11-30T15:28 is too short to be matched; name where it is recorded: "2652 option a" -- disposition: recorded in #2652 v3
+- cleared `SC3:f9a9634b`: researcher message 2026-11-30T15:32 is too short to be matched; name where it is recorded: "Approve both" -- disposition: recorded in #2642 v7
+- cleared `SC3:2a9e0264`: researcher message 2026-11-30T15:32 is too short to be matched; name where it is recorded: "Start with #2651" -- disposition: recorded in #2651 v2
+- cleared `SC3:3e74b784`: researcher message 2026-11-30T15:37 is too short to be matched; name where it is recorded: "Start with #2649" -- disposition: recorded in #2649 v2
+- cleared `SC3:536a5e8d`: researcher message 2026-11-30T15:40 is too short to be matched; name where it is recorded: "Approve #2649" -- disposition: recorded in #2649 v4
+- cleared `SC3:a2542980`: researcher message 2026-11-30T15:41 is too short to be matched; name where it is recorded: "Start with #2653" -- disposition: recorded in #2653 v2
+- cleared `SC3:3ea1f76f`: researcher message 2026-11-30T15:43 is too short to be matched; name where it is recorded: "Approve #2653" -- disposition: recorded in #2653 v4
+- cleared `SC3:0ae2ff86`: researcher message 2026-11-30T15:44 is too short to be matched; name where it is recorded: "Run session close" -- disposition: no record needed: the instruction to run the close procedure itself, carried out by this close
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
@@ -89,4 +97,4 @@ _no finding_
 
 _no finding_
 
-- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T12:58:41Z is FAIL: 4 unstated refusal(s), 0 crash(es), 0 other file(s), 39 call(s) outside the package (2026-11-30T12:58:43 Skill: {"skill": "start-run", "args": "2645 continuation"}; 2026-11-30T12:58:46 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T12:58:48 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
+_no finding_

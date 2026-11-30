@@ -4,7 +4,7 @@ description: Start a run session — one subgroup of a collection through the an
 
 # Start Run — a session that runs the analytic package
 
-For a session that only runs the analytic package (`Collection-Build.ps1`: LayerNext, the reads,
+For a session that only runs the analytic package (`iba/app/ps/Collection-Build.ps1`: LayerNext, the reads,
 Answer, CheckAnswer, the records) on ONE subgroup of a collection. Any other work is a standard
 session (`/start-project`); building or fixing the app is Developer Mode. Argument: the collection,
 and the subgroup where the researcher names one.

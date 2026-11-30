@@ -1,6 +1,7 @@
 """temp_2637_answer_table_test_run.py -- #2637 design v2 (outputs/escalation/2637-close-the-helper-gaps-v2-20261129.md): the answers written to
 read_answer through the Answer command, the packet in read_packet, the view with its rows whole and its answer commands, the transcript audit, the
-refusal of repeated text. Runs on a COPY of iba.db; prints only failures and the count (B:20); deletes the view files it causes.
+refusal of repeated text. Runs on a COPY of iba.db, whose surfaces.exports_root and layer.working_dir it first points at a scratch folder (scratch_folders, #2642;
+temp_2637_g1g3_test_run.py and temp_2637_data_flag_test_run.py call it too); prints only failures and the count (B:20); deletes the view files it causes.
 
 A test reader (`Reader` below) answers every read of one unread collection, from the grouping to 3.1, ONLY through the handlers of the package
 commands (answer, check_answer, record_*): no answer is written as JSON. Its texts are test texts, made from the packet's own data, so the copy's
@@ -113,6 +114,27 @@ def older_items(r, pid, olds, parent=None):
                                f"reason={r.text('it stands as evidence of its verse, kept as it is')}"], parent=parent)
 
 
+SCRATCH_KEYS = ("surfaces.exports_root", "layer.working_dir")      # the archive folder (governance.oneoff_report_archive_dir) is a subfolder name
+
+
+def scratch_folders(db):
+    """#2642: point the copy's report and view folders at a scratch folder, so a copy run writes nothing under _analytics/surfaces (the pattern of
+    temp_2637_lean_l3_test_run.py). Returns the scratch folder."""
+    if pathlib.Path(db).resolve() == LIVE.resolve():
+        sys.exit("refused: runs on a copy only")
+    import sqlite3
+    import tempfile
+    scratch = pathlib.Path(tempfile.mkdtemp(prefix="iba-2642-"))
+    c = sqlite3.connect(db)
+    for k in SCRATCH_KEYS:
+        d = scratch / k
+        d.mkdir(parents=True, exist_ok=True)
+        c.execute("UPDATE cfg_setting SET value=? WHERE key=?", (json.dumps(d.as_posix()), k))
+    c.commit()
+    c.close()
+    return scratch
+
+
 def record(cfg, step, fn, pid):
     c = h.check_answer(ctx(cfg, "collection.check_answer", Packet=str(pid)))
     o = getattr(h, fn)(ctx(cfg, step, Packet=str(pid)))
@@ -134,6 +156,7 @@ def main(db, coll="taste"):
     if MIG3:
         out = [subprocess.run([sys.executable, str(MIG3), "--db", db], capture_output=True, text=True) for _ in range(2)]
         case("A1c the data-flag migration applies after it and its re-run writes nothing", "already applied: 0" in out[1].stdout, (out[0].stdout[-300:], out[0].stderr[-600:]))
+    scratch_folders(db)
     cfg = Cfg(pathlib.Path(db))
     conn = cfg.conn
     reg = refusalrules.load(conn)

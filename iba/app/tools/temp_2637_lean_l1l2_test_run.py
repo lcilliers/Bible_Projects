@@ -2,9 +2,9 @@
 (outputs/escalation/2637-lean-package-run-v1-20261130.md, researcher 2026-11-30 "Approve as recommended").
 
 Runs on a COPY of iba.db (never live); every file it writes is in a scratch folder.
-  M   the migration applies and its re-run writes nothing; layer.run_start is set; the control map names the two commands
-  R   compliance: the run mode delivers exactly the rules layer.run_start names, each one the standard start delivers; the standard and
-      developer modes deliver what they did before the migration; the template of a run session says `Mode: run`, holds those rows only,
+  M   the migration, applied live, is in the copy's config (#2653); layer.run_start is set; the control map names the two commands
+  R   compliance: the run mode delivers exactly the rules layer.run_start names, each one the standard start delivers; the template of a
+      run session says `Mode: run`, holds those rows only,
       and parse and session_mode read it back as run
   H   the point-of-use hook, run as Claude Code runs it (payload on stdin, the copy as IBA_RULES_DB, a scratch root): in a run session the
       first LayerNext call is shown no method rule (M:) and no USER-GUIDE lines and is far shorter; in a standard session it is shown them
@@ -59,12 +59,12 @@ def reason(out) -> str:
 def main(db):
     if pathlib.Path(db).resolve() == LIVE.resolve():
         sys.exit("refused: runs on a copy only")
+    # M1: the migration was applied live 2026-11-30, so a copy already holds it and has no state from before it; the copy is checked for it in
+    # config instead of re-running it, and R4 (the modes as before the migration) is gone (#2653, as #2652)
     ro = sqlite3.connect(f"file:{pathlib.Path(db).as_posix()}?mode=ro", uri=True)
-    before = {m: [r["id"] for r in compliance.rules(ro, m)] for m in ("standard", "developer")}
+    reg = ro.execute("SELECT 1 FROM cfg_utility WHERE module=?", (MIG.stem,)).fetchone()
     ro.close()
-    out = [subprocess.run([sys.executable, str(MIG), "--db", db, "--no-snapshot"], capture_output=True, text=True) for _ in range(2)]
-    case("M1 the migration applies and its re-run writes nothing", "applied (run" in out[0].stdout and "already applied: 0" in out[1].stdout,
-         (out[0].stdout[-400:], out[0].stderr[-800:], out[1].stdout[-200:]))
+    case("M1 the L1-L2 migration is in config", reg, MIG.stem)
     cfg = Cfg(pathlib.Path(db))
     conn = cfg.conn
     rs = compliance.run_start(conn)
@@ -80,8 +80,6 @@ def main(db):
     case("R1 the run mode delivers exactly the rules layer.run_start names", sorted(run_ids) == sorted(rs["rules"]), (sorted(set(rs["rules"]) ^ set(run_ids))))
     case("R2 each of them is one the standard start delivers", set(run_ids) <= set(std), set(run_ids) - set(std))
     case(f"R3 the run mode delivers fewer rules ({len(run_ids)} against {len(std)})", len(run_ids) < len(std))
-    case("R4 the standard and developer modes deliver what they did before", all([r["id"] for r in compliance.rules(conn, m)] == before[m]
-                                                                                  for m in ("standard", "developer")))
     cfg.conn.execute("UPDATE cfg_setting SET value=? WHERE key='compliance.dir'", (json.dumps((SCRATCH / "compliance").as_posix() + "/"),))
     cfg.conn.commit()
     import iba.app.lib.sessionwindow as sw
@@ -108,7 +106,6 @@ def main(db):
         cfg.conn.execute("UPDATE cfg_setting SET value=? WHERE key='compliance.dir'", (json.dumps("Logs/compliance/"),))
         cfg.conn.commit()
         r_run = reason(hook(db, hroot, sid_run))
-        (hroot / ".claude" / ".rules-shown.json").unlink(missing_ok=True)
         r_std = reason(hook(db, hroot, sid_std))
         case("H1 a standard session is shown the method rules and the USER-GUIDE lines", "- M:" in r_std and "How to run" in r_std, r_std[:400])
         case("H2 a run session is shown no method rule and no USER-GUIDE lines", "- M:" not in r_run and "How to run" not in r_run, r_run[:600])

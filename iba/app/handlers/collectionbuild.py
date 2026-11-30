@@ -649,6 +649,9 @@ def answer(ctx: Ctx) -> Outcome:
     if not pid:
         return fail("refused", "-Packet is required: the number of the packet the read printed")
     aid = str(ctx.params.get("AnswerId", "") or "").strip() or None
+    if aid is not None and not aid.isdigit():      # #2651: a list or a word is refused, not a crash, before -Withdraw or a replacement reads it
+        return fail("refused", f"answer {aid} is not a staged item of packet {pid}: -AnswerId takes one answer id per call, so each staged item is "
+                    f"withdrawn or replaced by its own Answer call (AnswerList -Packet {pid} lists them)")
     items_file = str(ctx.params.get("ItemsFile", "") or "").strip()
     if items_file:      # #2637 L4: every item of the packet in one call; Collection-Build.ps1 passes -Items through a file of its own
         try:

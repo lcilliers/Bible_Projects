@@ -2,7 +2,7 @@
 seen at S1 or 2.1 is answered as item data_flag of its row and written as one observation tagged data-error on the occurrences it names, apart from the
 row's readings (the exception to LR-02).
 
-Runs on a COPY of iba.db: applies migration encode_2637_data_flag_v1_20261130 (and again, to show it writes nothing), then takes the unread collection
+Runs on a COPY of iba.db: checks that migration encode_2637_data_flag_v1_20261130, applied live, is in the copy's config (#2652), then takes the unread collection
 through the grouping, S1, 1.1, 1.2, 2.1 and the evidence validation with the test reader of temp_2637_answer_table_test_run.py, ONLY through the handlers
 (answer, check_answer, record_*). Prints only failures and the count (B:20); deletes the view files it causes.
 Usage: python iba/app/tools/temp_2637_data_flag_test_run.py <db copy> [collection]
@@ -10,7 +10,6 @@ Usage: python iba/app/tools/temp_2637_data_flag_test_run.py <db copy> [collectio
 import json
 import pathlib
 import re
-import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -33,9 +32,14 @@ def flag_obs(conn, lid):
 def main(db, coll="taste"):
     if pathlib.Path(db).resolve() == at.LIVE.resolve():
         sys.exit("refused: runs on a copy only")
-    out = [subprocess.run([sys.executable, str(MIG), "--db", db], capture_output=True, text=True) for _ in range(2)]
-    case("A1 the data-flag migration applies and its re-run writes nothing", "applied (run" in out[0].stdout and "already applied: 0" in out[1].stdout,
-         (out[0].stdout[-400:], out[0].stderr[-800:], out[1].stdout[-200:]))
+    # A1: the migration was applied live 2026-11-30, so a copy already holds it; the copy is checked for it in config instead of re-running it (#2652,
+    # as temp_2637_answer_table_test_run.py A1); A3 and A4 check what it set
+    import sqlite3
+    c0 = sqlite3.connect(f"file:{pathlib.Path(db).as_posix()}?mode=ro", uri=True)
+    reg = c0.execute("SELECT 1 FROM cfg_utility WHERE module=?", (MIG.stem,)).fetchone()
+    c0.close()
+    case("A1 the data-flag migration is in config", reg, MIG.stem)
+    at.scratch_folders(db)      # #2642: the copy writes no report or view under _analytics/surfaces
     cfg = Cfg(pathlib.Path(db))
     conn = cfg.conn
     _, unkeyed, dead, _ = refusalrules.build(ROOT, refusalrules.load(conn))

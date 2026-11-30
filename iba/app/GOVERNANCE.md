@@ -155,7 +155,7 @@ The `escalation` table holds every open item, task, issue, decision and thread
   have no single point of use. The hook `.claude/hooks/rules_at_point_of_use.py` refuses an
   operation's first use in a session once. Its reason carries the operation's linked rules, the
   method rules of a PS tool's steps, and the tool's usage from USER-GUIDE.md.
-- **A run session:** `.claude/commands/start-run.md` and `close-run.md` (#2637 L1, L2). A session that only runs the analytic
+- **A run session:** `.claude/commands/start-run.md` and `.claude/commands/close-run.md` (#2637 L1, L2). A session that only runs the analytic
   package declares `Mode: run` in its compliance file. It is given at start only the rules `cfg_setting layer.run_start rules`
   names; the point-of-use hook leaves out what `point_of_use_drop` names; the close skips the checks of `close_skip` and
   runs SC18, the Cycle audit (B:138) of the run window. Every other rule still reaches it at its point of use.

@@ -3,7 +3,7 @@ researcher 2026-11-30 "Approve as recommended").
 
 Runs on two COPIES of iba.db (never live). On each copy the report and view folders (surfaces.exports_root, governance.oneoff_report_archive_dir,
 layer.working_dir) are first pointed at a scratch folder, so nothing is written into the live folders (#2642).
-  M   the migration applies and its re-run writes nothing; layer.run_output names the terse steps; every refusal site is keyed
+  M   the migration, applied live, is in the copy's config (#2653); layer.run_output names the terse steps; every refusal site is keyed
   A   copy A: the whole test reading of temp_2637_answer_table_test_run.py (grouping to 3.2, every item kind of every read), with each item staged
       through Answer -Items (an array of one) instead of -Item/-Set: every case of that test must pass unchanged
   B   copy B: on a real GroupPull packet, -Items with several items: bad JSON, an empty array, -Items with -Item, a mixed array (one staged, two
@@ -37,12 +37,13 @@ FILES = []
 
 
 def prepare(db):
-    """Apply the migration twice and point the copy's output folders at the scratch folder."""
+    """Check the copy's config for the migration (applied live) and point the copy's output folders at the scratch folder."""
     if pathlib.Path(db).resolve() == at.LIVE.resolve():
         sys.exit("refused: runs on a copy only")
-    out = [subprocess.run([sys.executable, str(MIG), "--db", db, "--no-snapshot"], capture_output=True, text=True) for _ in range(2)]
     import sqlite3
     c = sqlite3.connect(db)
+    # the migration was applied live 2026-11-30, so a copy already holds it: checked in config, not re-run (#2653, as #2652)
+    out = c.execute("SELECT 1 FROM cfg_utility WHERE module=?", (MIG.stem,)).fetchone()
     for k in ("surfaces.exports_root", "layer.working_dir"):      # the archive folder (governance.oneoff_report_archive_dir) is a subfolder name
         d = SCRATCH / pathlib.Path(db).stem / k
         d.mkdir(parents=True, exist_ok=True)
@@ -65,8 +66,7 @@ def staged(conn, pid):
 
 def run_a(db, coll):
     out = prepare(db)
-    case("M1 the migration applies and its re-run writes nothing", "applied (run" in out[0].stdout and "already applied: 0" in out[1].stdout,
-         (out[0].stdout[-400:], out[0].stderr[-800:], out[1].stdout[-200:]))
+    case("M1 the migration is in config", out, MIG.stem)
     cfg = Cfg(pathlib.Path(db))
     ro = json.loads(cfg.conn.execute("SELECT value FROM cfg_setting WHERE key='layer.run_output'").fetchone()[0])
     case("M2 layer.run_output names the answer, check, LayerNext and record steps", {"collection.answer", "collection.check_answer", "collection.layer_next",
