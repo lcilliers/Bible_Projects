@@ -1,10 +1,10 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T07:51:16Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-30T10:12:16Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `380d2db1-3955-423b-90f1-63ee455a21d4` (CLAUDE_CODE_SESSION_ID); started 2026-11-30T05:58:29Z; window base commit `cc3b65c7ecbe0d5919a921fd895595472c842446`
-- compliance file: `Logs/compliance/COMPLIANCE-20261130-380d2db1.md`; session log: `Logs/SESSION-LOG-20261130-entice-unaided-run.md`
-- **open findings: 0**; cleared by disposition: 1
+- session: `0f56f524-75a3-4205-b5e6-d7008d6dfb8b` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T10:04:01Z; window base commit `4ea958b9129fad1c411cb969e738956f961b9581`
+- compliance file: `Logs/compliance/COMPLIANCE-20261130-0f56f524.md`; session log: `Logs/SESSION-LOG-20261130-desire-grouping-run.md`
+- **open findings: 0**; cleared by disposition: 2
 
 
 ## Contents
@@ -23,6 +23,7 @@
 - sc15
 - sc16
 - sc17
+- sc18
 
 <a id="summary"></a>
 ## Summary
@@ -42,7 +43,7 @@ _no finding_
 <a id="sc3-researchers-words-recorded"></a>
 ## SC3 Researcher's words recorded
 
-- cleared `SC3:62032f12`: researcher message 2026-11-30T07:50 is in no escalation comment written this session: "do a session-close" -- disposition: no record needed: a bare instruction to run the session-close routine, carried out in this close
+- cleared `SC3:f9118c76`: researcher message 2026-11-30T10:04 is too short to be matched; name where it is recorded: "start-run" -- disposition: no record needed: the message 'start-run' is the slash command that opened this session, not an instruction about any item
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
@@ -87,3 +88,5 @@ _no finding_
 _no finding_
 
 _no finding_
+
+- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T10:04:01Z is FAIL: 1 unstated refusal(s), 0 crash(es), 0 other file(s), 37 call(s) outside the package (2026-11-30T10:04:02 Skill: {"skill": "start-run"}; 2026-11-30T10:04:06 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T10:04:08 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2637
