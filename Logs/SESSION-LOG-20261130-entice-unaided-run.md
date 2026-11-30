@@ -37,4 +37,7 @@ Session id: 380d2db1-3955-423b-90f1-63ee455a21d4 (standard mode).
 
 ## 6. Git
 
-_(written after the first commit)_
+- Branch: main
+- Commit: 29aaf6d7 (session 20261130: entice (271) read through the analytic package ...)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git  ef32a14c..29aaf6d7  main -> main` (it also carried the Developer Mode commit cc3b65c7 of the session before, which had not been pushed)
+- Not committed: iba/app/db/archive/iba-pre-rollback-thought-rerun-20261125.db and iba/app/db/archive/iba-restore-point-20261124T152322Z.db (about 1 GB each, untracked since the earlier session; over the size a push carries)
