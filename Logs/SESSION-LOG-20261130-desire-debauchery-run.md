@@ -35,4 +35,6 @@ Session id: 5a5dd69d-a301-4042-bb69-23ff050a7ea8 (run)
 
 ## 6. Git
 
-_(written after the first commit)_
+- branch: main
+- commit: 9d6266b654320a6c8c8984025863da65f44d185d (session 20261130: desire subgroup debauchery run through S1 to 3.1)
+- push: b3241e25..9d6266b6  main -> main (https://github.com/lcilliers/Bible_Projects.git)
