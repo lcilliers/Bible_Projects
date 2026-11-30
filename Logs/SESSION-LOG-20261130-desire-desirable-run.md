@@ -34,3 +34,7 @@ Session id: e08a453a-0fd9-4e0e-94e6-6d6b3f58a475 (run)
 
 ## 6. Git
 
+- branch: main
+- commit: bc28201969542e4447f399ba9af6d7d988c93734 (session 20261130: desire subgroup desirable run through S1 to 3.1)
+- push: b9217bbf..bc282019  main -> main (https://github.com/lcilliers/Bible_Projects.git)
+
