@@ -8,7 +8,7 @@ Session id: bf435b31-608f-4460-827f-50cf04cb9297 (standard)
 
 ## 2. Escalations
 
-- #2637: updated v33 (in-progress on the researcher's instruction), v34 (the researcher's direction on live processing, verbatim), v35 (the harden run and its failed audit; G1 to G3 put for decision, ready_for_approval with follow-up), v36 (the researcher's question whether the run was live or testing, verbatim).
+- #2637: updated v33 (in-progress on the researcher's instruction), v34 (the researcher's direction on live processing, verbatim), v35 (the harden run and its failed audit; G1 to G3 put for decision, ready_for_approval with follow-up), v36 (the researcher's question whether the run was live or testing, verbatim), v37 (the researcher approved G1 to G3 as recommended, verbatim; back to Claude for a Developer Mode build).
 
 ## 3. Files
 
@@ -31,10 +31,11 @@ Session id: bf435b31-608f-4460-827f-50cf04cb9297 (standard)
 - Claude, within the approved run: the readings, senses, structure findings, evidence verdicts with five repairs, 23 elements and two behaviours of harden (_analytics/surfaces/exports/collection-cycle-harden-v1-20261130.md).
 - Claude: the party finding of 3.1 written as an operation finding because the answer item takes no route; the gap put for decision rather than built (#2637 v35).
 - Claude: the run reported as failed per B:138 and the routine left open; G1 to G3 offered with options (#2637 v35).
+- Researcher: G1 to G3 approved as recommended (#2637 v37).
 
 ## 5. Open items
 
-- #2637: the researcher's decision on G1 (printed commands with double quotes), G2 (route field for party findings at 3.1 and 3.2) and G3 (Grep of a packet view), then a Developer Mode build and a fresh unaided run of an unread unit.
+- #2637 (Claude): build G1, G2 and G3 as approved (option a each, v37) in a Developer Mode session, test on a copy, then a fresh unaided run of an unread unit in a standard session.
 - #2619, #2639, #2529, #2530: on hold, unchanged this session.
 
 ## 6. Git

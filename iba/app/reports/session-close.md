@@ -1,10 +1,10 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T05:40:50Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-30T05:44:06Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
 - session: `bf435b31-608f-4460-827f-50cf04cb9297` (CLAUDE_CODE_SESSION_ID); started 2026-11-30T04:50:16Z; window base commit `dfa200db9f31df502a899d9362d03afdb138a278`
 - compliance file: `Logs/compliance/COMPLIANCE-20261130-bf435b31.md`; session log: `Logs/SESSION-LOG-20261130-harden-b138-run.md`
-- **open findings: 0**; cleared by disposition: 2
+- **open findings: 0**; cleared by disposition: 3
 
 
 ## Contents
@@ -43,6 +43,7 @@ _no finding_
 ## SC3 Researcher's words recorded
 
 - cleared `SC3:60764161`: researcher message 2026-11-30T04:50 is too short to be matched; name where it is recorded: "project-start" -- disposition: no record needed: it is the slash command project-start that opened the session, not an instruction about any item
+- cleared `SC3:577b40f1`: researcher message 2026-11-30T05:43 is too short to be matched; name where it is recorded: "close the session" -- disposition: no record needed: the instruction to run session close, carried out by this close and its commits
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
