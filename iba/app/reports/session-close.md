@@ -1,9 +1,9 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T16:27:24Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-30T16:39:56Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `2aca660b-3f22-4e7d-be61-fe5faf47f30f` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T16:21:18Z; window base commit `8d2edb857f2711b5e52d3400bb95084403da4ccf`
-- compliance file: `Logs/compliance/COMPLIANCE-20261130-2aca660b.md`; session log: `Logs/SESSION-LOG-20261130-desire-defiling-passion-run.md`
+- session: `e08a453a-0fd9-4e0e-94e6-6d6b3f58a475` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T16:30:07Z; window base commit `b9217bbfa18d939f6fc9c4ae2028c6ce0d117094`
+- compliance file: `Logs/compliance/COMPLIANCE-20261130-e08a453a.md`; session log: `Logs/SESSION-LOG-20261130-desire-desirable-run.md`
 - **open findings: 0**; cleared by disposition: 1
 
 
@@ -89,4 +89,4 @@ _no finding_
 
 _no finding_
 
-- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T16:21:18Z is FAIL: 5 unstated refusal(s), 0 crash(es), 0 other file(s), 38 call(s) outside the package (2026-11-30T16:21:20 Skill: {"skill": "start-run", "args": "2645 proceed"}; 2026-11-30T16:21:23 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T16:21:25 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
+- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T16:30:07Z is FAIL: 2 unstated refusal(s), 0 crash(es), 0 other file(s), 58 call(s) outside the package (2026-11-30T16:30:09 Skill: {"skill": "start-run", "args": "2645 continue"}; 2026-11-30T16:30:12 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T16:30:14 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
