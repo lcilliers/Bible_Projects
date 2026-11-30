@@ -1,10 +1,10 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T12:16:50Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-30T13:07:37Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `8f4df842-0565-4356-9415-3f687e2c8231` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T11:59:31Z; window base commit `34673d0d38279a31d18009b7227162980d390a55`
-- compliance file: `Logs/compliance/COMPLIANCE-20261130-8f4df842.md`; session log: `Logs/SESSION-LOG-20261130-desire-crave-run.md`
-- **open findings: 0**; cleared by disposition: 2
+- session: `5a5dd69d-a301-4042-bb69-23ff050a7ea8` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T12:58:41Z; window base commit `b3241e250ce7327109ed6e097bb9ca800e2489bd`
+- compliance file: `Logs/compliance/COMPLIANCE-20261130-5a5dd69d.md`; session log: `Logs/SESSION-LOG-20261130-desire-debauchery-run.md`
+- **open findings: 0**; cleared by disposition: 1
 
 
 ## Contents
@@ -85,8 +85,8 @@ _no finding_
 
 _no finding_
 
-- cleared `SC16:Collection-Build.ps1_-Action_Answer`: Collection-Build.ps1 -Action Answer failed 2 times this session: [31;1mCollection-Build.ps1: [31;1mCannot process argument transformation on parameter 'AnswerId'. Cannot convert value; work package : collection-build -- disposition: carried #2645
+_no finding_
 
 _no finding_
 
-- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T11:59:31Z is FAIL: 2 unstated refusal(s), 1 crash(es), 0 other file(s), 53 call(s) outside the package (2026-11-30T11:59:34 Skill: {"skill": "start-run", "args": "2645 continuation"}; 2026-11-30T11:59:36 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T11:59:38 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
+- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T12:58:41Z is FAIL: 4 unstated refusal(s), 0 crash(es), 0 other file(s), 39 call(s) outside the package (2026-11-30T12:58:43 Skill: {"skill": "start-run", "args": "2645 continuation"}; 2026-11-30T12:58:46 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T12:58:48 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
