@@ -34,3 +34,6 @@ Session id: 2aca660b-3f22-4e7d-be61-fe5faf47f30f (run)
 
 ## 6. Git
 
+- branch: main
+- commit: 603ad9c82725c5472e17d1710c14b653aa64b963 (session 20261130: desire subgroup defiling passion run through S1 to 3.1)
+- push: 8d2edb85..603ad9c8  main -> main (https://github.com/lcilliers/Bible_Projects.git)
