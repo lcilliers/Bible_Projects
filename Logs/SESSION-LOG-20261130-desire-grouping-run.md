@@ -9,8 +9,9 @@ Session id: 0f56f524-75a3-4205-b5e6-d7008d6dfb8b (run mode, /start-run).
 ## 2. Escalations
 
 - #2644 raised (v1, in-progress), updated (v2, the run record), completed (v3): Run of desire (9) through the analytic package.
-- #2645 raised (v1, on-hold): the next run, desire subgroups from ambition; v2-v4 the researcher's questions and answers (subgroups, observations, verse counts, one session per subgroup); v5 in-progress, the folds and the package fix; v6 the researcher's ruling that fixes go to Developer Mode; v7 the researcher's approval of the code; returned to on-hold at the close.
-- #2646, #2647, #2648 raised by Config-Maintenance Propose (GP-01, group.reading asks, layer.read_types grouping text), handed to the Researcher ready_for_approval (v2).
+- #2645 raised (v1, on-hold): the next run, desire subgroups from ambition; v2-v4 the researcher's questions and answers (subgroups, observations, verse counts, one session per subgroup); v5 in-progress, the folds and the package fix; v6 the researcher's ruling that fixes go to Developer Mode; v7 the researcher's approval of the code; returned to on-hold at the close. v9 the researcher's approval of the config wording, applied.
+- #2649 raised (on-hold): the rules hook keeps one shown list for all sessions, so a concurrent session made it refuse every Escalation.ps1 call; for Developer Mode.
+- #2646, #2647, #2648 raised by Config-Maintenance Propose (GP-01, group.reading asks, layer.read_types grouping text), handed to the Researcher ready_for_approval (v2), approved by the researcher, applied by the re-run with -RunId and completed (v4).
 - #2637 updated (v49): the Cycle audit findings of this run.
 - #2619, #2639: untouched, out of scope of a run session (3.3 waits on partner collections; strive re-read is standard-session work).
 
@@ -30,14 +31,14 @@ Session id: 0f56f524-75a3-4205-b5e6-d7008d6dfb8b (run mode, /start-run).
 
 - Researcher: the collection desire (9) is next ("the collection desire (9) is next"); recorded in #2644 v1.
 - Researcher: fold the phrases into their word families and fix it in the package (#2645 v5); fixes belong in Developer Mode (#2645 v6); the code as changed approved, documentation to complete, then close (#2645 v7).
-- Researcher, to decide: the three config wording rows, handed over ready_for_approval in #2646 v2, #2647 v2, #2648 v2; Claude was refused recording an approval in the researcher's name.
+- Researcher: the three config wording rows approved ("I approved 2646, 2647 and 2648, apply them"); applied to cfg_method_rule 243 and cfg_setting group.reading, layer.read_types; recorded in #2646 v4, #2647 v4, #2648 v4 and #2645 v9. Claude was refused recording an approval in the researcher's name.
 - Self-correctable (Claude): defiling passion left a subgroup of its own (not on the researcher's list; the new seed would fold it into passion; passions); recorded in BUILD.md 613 and #2645 v6.
 - Self-correctable (Claude): the grouping of desire, seed amended only by joining derivational forms of one family (desirous into desire, eagerness into eager, sensuality into sensual, willingly into will); worldly standards placed uncertain; recorded in #2644 v2 and the scrutiny report.
 
 ## 5. Open items
 
 - #2645: desire subgroup ambition, step S1 (words) and every subgroup after it, the next run (LayerNext); for Claude.
-- #2646, #2647, #2648: the config wording for the approval of the Researcher; on approved, Claude re-runs each proposal with -RunId and closes it.
+- #2649: the rules hook state shared across concurrent sessions; for Claude in Developer Mode.
 - #2645: defiling passion, a subgroup of its own unless the researcher folds it into passion; passions.
 - #2645: B:138, the changed grouping routine is complete only after an unaided GroupPull run on a collection not grouped before.
 - #2645: worldly standards placement uncertain, settled when its verses are read in its subgroup run; listed in the scrutiny report.
