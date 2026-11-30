@@ -158,9 +158,11 @@ def _codes(conn, surface: str) -> list:
     return [r[0] for r in conn.execute("SELECT DISTINCT strong FROM verse_lexical WHERE deleted=0 AND strong IS NOT NULL AND lower(trim(surface))=? ORDER BY strong", (surface,))]
 
 
-def place(conn, run_id: str, collection: str, group: str | None, surfaces: list, strong: str | None, reason: str, isolate: bool = False, dry: bool = False) -> dict:
+def place(conn, run_id: str, collection: str, group: str | None, surfaces: list, strong: str | None, reason: str, isolate: bool = False, dry: bool = False,
+          retire_emptied: bool = False) -> dict:
     """Place surfaces of a collection in one of its subgroups (or set them aside, state isolated: their meaning is not the one the collection gathers). With `strong` only that sense of the surface is placed; the surface is then split into one row for
-    each Strong's code it carries in the verses (the other codes stay unplaced), as the design requires."""
+    each Strong's code it carries in the verses (the other codes stay unplaced), as the design requires. retire_emptied (the researcher's Subgroup command, #2645): a subgroup left with no
+    surface is retired after the move. GroupRecord leaves it False: it places surface by surface and retires its own empty groups at the end."""
     cid, cname = _collection(conn, collection)
     if not (reason or "").strip():
         raise IndexError_("-Reason is required: why (the judgement of the dictionary meaning, or the researcher's instruction quoted with the escalation id)")
@@ -207,7 +209,26 @@ def place(conn, run_id: str, collection: str, group: str | None, surfaces: list,
                f"{s}{' (' + strong + ')' if strong else ''}: {reason.strip()}")
         done.append(s)
     refresh_nodes(conn, run_id, collection_id=cid, surfaces=done)      # the nodes of these surfaces carry the group (#2505)
-    return {"collection": cname, "placed": len(done), "group": group}
+    out = {"collection": cname, "placed": len(done), "group": group}
+    if retire_emptied:
+        out.update(retire_empty_groups(conn, run_id, cid, "the researcher's correction of the grouping"))
+    return out
+
+
+def retire_empty_groups(conn, run_id: str, cid: int, why: str) -> dict:
+    """Retire (soft delete, with an event) each live subgroup of the collection that holds no live surface, as GroupRecord does after a grouping (#2645: a researcher's correction that
+    moves every surface out of a subgroup left it live and empty, and the subgroup loop still named it). A subgroup with live ledger rows is kept and named, never retired under them."""
+    retired, kept = [], []
+    for gid, gname in conn.execute("SELECT id, name FROM collection_subgroup WHERE collection_id=? AND deleted=0 AND status!='retired' ORDER BY name", (cid,)).fetchall():
+        if conn.execute("SELECT 1 FROM collection_subgroup_surface WHERE deleted=0 AND subgroup_id=?", (gid,)).fetchone():
+            continue
+        if conn.execute("SELECT 1 FROM collection_layer_item WHERE deleted=0 AND subgroup_id=?", (gid,)).fetchone():
+            kept.append(gname)
+            continue
+        conn.execute(f"UPDATE collection_subgroup SET deleted=1, updated_at={NOW}, run_id=? WHERE id=?", (run_id, gid))
+        _event(conn, run_id, "collection_subgroup", gid, "subgroup_retire", "deleted", "0", "1", f"the subgroup {gname} holds no surface after {why}")
+        retired.append(gname)
+    return {"groups_retired": len(retired), "retired": "; ".join(f"[{g}]" for g in retired), "empty_kept_for_ledger": "; ".join(f"[{g}]" for g in kept)}
 
 
 # ══ the checker ══════════════════════════════════════════════════════════════════════════════════

@@ -352,6 +352,45 @@ def stage(conn, run_id: str, pid, item: str, parent, sets: list[str], replace=No
     return {"id": new, "packet": p["id"], "item": item}
 
 
+def _sets_of(el) -> list[str]:
+    """The fields of one item of -Items as 'field=value' strings: a list of them as -Set takes, or an object {field: value} (a list value
+    is joined with commas, as a list field is given on -Set)."""
+    s = el.get("set")
+    if isinstance(s, list):
+        return [str(x) for x in s]
+    if isinstance(s, dict):
+        return [f"{k}={','.join(str(x) for x in v) if isinstance(v, list) else ('true' if v is True else 'false' if v is False else v)}" for k, v in s.items()]
+    raise AnswerError("each item gives `set`: an object {\"field\": \"value\"} or a list of 'field=value'")
+
+
+def stage_many(conn, run_id: str, pid, raw: str) -> dict:
+    """Collection-Build.ps1 -Action Answer -Items (#2637 L4): the items of a packet in one call, a JSON array of {item, parent?, set}. Each item
+    goes through stage() exactly as one Answer call, in order, in its own savepoint: a refused item is rolled back alone and listed with its
+    place, the others stay staged. Returns {packet, staged: [(n, item, id)], refused: [(n, item, reason)]}."""
+    try:
+        els = json.loads(raw)
+    except ValueError as exc:
+        raise AnswerError(f"-Items is not a JSON array: {exc}")
+    if not isinstance(els, list) or not els or not all(isinstance(e, dict) for e in els):
+        raise AnswerError("-Items is a JSON array of items, each {\"item\": ..., \"parent\": ... (where the item sits under one), \"set\": {...}}")
+    p = open_packet(conn, pid)
+    staged, refused = [], []
+    for n, el in enumerate(els, 1):
+        item = str(el.get("item") or "").strip()
+        conn.execute("SAVEPOINT answer_item")
+        try:
+            if not item:
+                raise AnswerError("`item` is required: the kind of answer item (the view of the packet lists them)")
+            r = stage(conn, run_id, p["id"], item, el.get("parent"), _sets_of(el))
+            conn.execute("RELEASE answer_item")
+            staged.append((n, item, r["id"]))
+        except AnswerError as exc:
+            conn.execute("ROLLBACK TO answer_item")
+            conn.execute("RELEASE answer_item")
+            refused.append((n, item or "?", str(exc)))
+    return {"packet": p["id"], "staged": staged, "refused": refused}
+
+
 def withdraw(conn, pid, aid) -> dict:
     p = open_packet(conn, pid)
     r = conn.execute("SELECT id FROM read_answer WHERE id=? AND packet_id=? AND state='staged'", (int(aid), p["id"])).fetchone()
@@ -513,4 +552,7 @@ def how_to(conn, command: str, pid=None) -> list[str]:
             f, ex = "action, and the parameters the packet lists for that action (validation_actions)", "'action=...','observation=...'"
         par = f" -Parent <{spec['parent']}>" if spec.get("parent") else ""
         out.append(f"- {item}: {spec.get('note', '')} Fields: {f}.\n  Collection-Build.ps1 -Action Answer -Packet {n} -Item {item}{par} -Set {ex}\n")
+    out.append(f"\nEvery item in one call (#2637 L4), each checked as its own Answer, in order; the staged ones stay, the refused ones are listed by place: "
+               f"Collection-Build.ps1 -Action Answer -Packet {n} -Items '[{{\"item\":\"<item>\",\"parent\":\"<where it sits under one>\",\"set\":{{\"<field>\":\"<value>\"}}}}, ...]' "
+               f"(one JSON array in single quotes; an apostrophe in a value is doubled)\n")
     return out

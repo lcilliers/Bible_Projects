@@ -350,8 +350,12 @@ def subgroup(ctx: Ctx) -> Outcome:
     try:
         if _flag(ctx, "Isolate") or str(p.get("Surface", "")).strip():
             r = ci.place(conn, ctx.run_id, coll, (p.get("Name") or None), str(p.get("Surface", "")).split(","), (p.get("Strong") or None), p.get("Reason") or "",
-                         isolate=_flag(ctx, "Isolate"), dry=_flag(ctx, "Check"))
+                         isolate=_flag(ctx, "Isolate"), dry=_flag(ctx, "Check"), retire_emptied=True)
             line = f"{r['placed']} surface(s) of {r['collection']} " + (f"placed in {r['group']}" if r["group"] else "isolated")
+            if r.get("groups_retired"):
+                line += f"; {r['groups_retired']} subgroup(s) left empty and retired: {r['retired']}"
+            if r.get("empty_kept_for_ledger"):
+                line += f"; empty but kept, it has ledger rows: {r['empty_kept_for_ledger']}"
         else:
             r = ci.make_group(conn, ctx.run_id, coll, p.get("Name"), p.get("Reason") or "", dry=_flag(ctx, "Check"))
             line = f"subgroup {r['name']!r} of {r['collection']} made"
@@ -600,6 +604,11 @@ def _answer_input(ctx: Ctx, expect: str | None, whole: bool = True):
         return fail("refused", str(exc))
     if expect and p["command"] != expect:
         return fail("refused", f"packet {p['id']} is a {p['command']} packet, not {expect}: give the packet of this read")
+    from ..lib import readcommands as rc
+    stale = rc.rules_stale(conn, p["package"])      # #2637 L3: a packet read against rules that have since changed is not taken
+    if stale:
+        return fail("refused", f"the rules of {p['command']} changed after packet {p['id']} was served ({stale}): nothing written; "
+                               f"run the read again, which serves a new packet pointing to the current rules")
     if whole:
         more = ra.whole_checks(conn, p["id"])
         if more:
@@ -621,7 +630,9 @@ def _packet_note(ctx: Ctx, r: dict, record: str) -> str:
     if pid is None:
         return ""
     p = ra.packet(ctx.cfg.conn, pid)
-    return (f"packet {pid}; read its view: {'; '.join(p['views'])}. Answer each item: Collection-Build.ps1 -Action Answer -Packet {pid} -Item <item> [-Parent <id>] -Set 'field=value',... "
+    ref = (p.get("package") or {}).get("rules")
+    rules = f"the rules of this read, read once (version {ref['version']}): {ref['file']}. " if ref else ""
+    return (f"packet {pid}; {rules}read its view: {'; '.join(p['views'])}. Answer each item: Collection-Build.ps1 -Action Answer -Packet {pid} -Item <item> [-Parent <id>] -Set 'field=value',... "
             f"(the view lists the items); what is still unanswered: -Action AnswerList -Packet {pid}; every check, nothing written: -Action CheckAnswer -Packet {pid}; "
             f"then: -Action {record} -Packet {pid}")
 
@@ -638,6 +649,27 @@ def answer(ctx: Ctx) -> Outcome:
     if not pid:
         return fail("refused", "-Packet is required: the number of the packet the read printed")
     aid = str(ctx.params.get("AnswerId", "") or "").strip() or None
+    items_file = str(ctx.params.get("ItemsFile", "") or "").strip()
+    if items_file:      # #2637 L4: every item of the packet in one call; Collection-Build.ps1 passes -Items through a file of its own
+        try:
+            raw = pathlib.Path(items_file).read_text(encoding="utf-8")
+        finally:
+            pathlib.Path(items_file).unlink(missing_ok=True)
+        if aid or _flag(ctx, "Withdraw") or str(ctx.params.get("Item", "") or "").strip() or str(ctx.params.get("Set", "") or "").strip():
+            return fail("refused", "-Items stands alone: it takes no -Item, -Set, -AnswerId or -Withdraw (replace or withdraw one staged item with its own Answer call)")
+        try:
+            r = ra.stage_many(conn, ctx.run_id, pid, raw)
+        except ra.AnswerError as exc:
+            conn.rollback()
+            return fail("refused", str(exc))
+        conn.commit()
+        ids = [x[2] for x in r["staged"]]
+        head = (f"{len(ids)} of {len(ids) + len(r['refused'])} item(s) staged on packet {r['packet']}"
+                + (f" (answers {min(ids)}-{max(ids)})" if ids else ""))
+        if r["refused"]:
+            return fail("refused", head + "; refused, nothing written for these (send only these again, corrected):\n"
+                        + "\n".join(f"  item {n} ({it}): {why}" for n, it, why in r["refused"]), staged=len(ids), refused=len(r["refused"]))
+        return ok(head + f". Next: Collection-Build.ps1 -Action CheckAnswer -Packet {r['packet']}", staged=len(ids))
     try:
         if _flag(ctx, "Withdraw"):
             if not aid:

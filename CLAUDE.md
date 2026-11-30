@@ -13,6 +13,7 @@ What the app is for: [`iba/app/CHARTER.md`](iba/app/CHARTER.md).
 - Standard session: run `/start-project`. It prints every active rule and setting from config,
   and the session restates them in the compliance file.
 - Building or fixing the app: `/developer-mode`, as the first thing typed in a fresh session.
+- Running the analytic package on one subgroup: `/start-run`, closed with `/close-run`.
 
 **Before any study work,** read `cfg_setting governance.study_status`.
 

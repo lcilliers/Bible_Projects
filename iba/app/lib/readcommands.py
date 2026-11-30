@@ -122,15 +122,17 @@ def view(conn, pkg: dict) -> list[str]:
     ins = pkg.get("instruction") or {}
     head = f"# {pkg.get('command')} -- {pkg.get('collection')}" + (f" / {pkg['subgroup']}" if pkg.get("subgroup") else "") + f" -- step {pkg.get('step')}" \
         + (f" -- packet {pkg['packet']}" if pkg.get("packet") else "") + "\n\n"
-    lines = [head, "## What to do\n\n", ins.get("what", "") + "\n\n", "Read:\n"] + [f"- {x}\n" for x in ins.get("read", [])]
-    lines += ["\nWrite:\n"] + [f"- {x}\n" for x in ins.get("write", [])]
-    lines += ["\n## Refused when (by rule)\n\n"] + [f"- {k}: {'; '.join(v)}\n" for k, v in (ins.get("refused_when") or {}).items()]
-    lines += ["\n## Limits\n\n"] + [f"- {k}: {v}\n" for k, v in (ins.get("limits") or {}).items()]
-    lines += ["\n## The rules\n\n"] + [f"- {r['rule']}: {r['text']}\n" for r in ins.get("keep", [])]
+    ref = pkg.get("rules")
+    if ref:      # #2637 L3: the instruction is in the rules file of the read, read once; the packet carries only the pointer
+        lines = [head, "## The rules of this read\n\n", f"Read once, before the first packet of this read in a session: {ref['file']} (rules version {ref['version']}). "
+                 "Every packet of this read served while its rules are unchanged points to this same file; a changed rule gives a new version, and "
+                 "CheckAnswer and the Record refuse a packet served under an older one.\n"]
+    else:
+        lines = [head] + instruction_lines(ins)
     verses = {v["reference"]: v for v in pkg.get("verses") or [] if isinstance(v, dict) and v.get("reference")}
     placed = set()
     for k, v in pkg.items():
-        if k in ("instruction", "answer", "command", "collection", "subgroup", "step", "packet", "verses"):
+        if k in ("instruction", "answer", "command", "collection", "subgroup", "step", "packet", "verses", "rules"):
             continue
         lines.append(f"\n## {k}\n\n")
         if isinstance(v, list):
@@ -203,6 +205,55 @@ def _mark_classes(conn, pkg: dict) -> None:
     walk(pkg)
 
 
+def instruction_lines(ins: dict) -> list[str]:
+    """The instruction of a read as the reader reads it: what to do, what is refused by rule, the limits and the text of each rule."""
+    lines = ["## What to do\n\n", ins.get("what", "") + "\n\n", "Read:\n"] + [f"- {x}\n" for x in ins.get("read", [])]
+    lines += ["\nWrite:\n"] + [f"- {x}\n" for x in ins.get("write", [])]
+    lines += ["\n## Refused when (by rule)\n\n"] + [f"- {k}: {'; '.join(v)}\n" for k, v in (ins.get("refused_when") or {}).items()]
+    lines += ["\n## Limits\n\n"] + [f"- {k}: {v}\n" for k, v in (ins.get("limits") or {}).items()]
+    lines += ["\n## The rules\n\n"] + [f"- {r['rule']}: {r['text']}\n" for r in ins.get("keep", [])]
+    return lines
+
+
+def rules_version(ins: dict) -> str:
+    """#2637 L3: the version of a read's instruction, a hash of it: the same rules give the same version."""
+    import hashlib
+    return hashlib.sha256(json.dumps(ins, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:10]
+
+
+def current_instruction(conn, command: str) -> dict | None:
+    """The instruction a read of `command` would carry now (None for a command that is not a read of layer.read_types)."""
+    rt = next((v for v in settings_of(conn).values() if isinstance(v, dict) and v.get("command") == command), None)
+    return instruction(conn, rt) if rt else None
+
+
+def rules_stale(conn, pkg: dict) -> str | None:
+    """#2637 L3: where a packet's rules are no longer current (its rules version differs from the instruction its read carries now), the two
+    versions as text; None while they are current."""
+    ref = pkg.get("rules")
+    if not ref:
+        return None
+    now = current_instruction(conn, pkg.get("command"))
+    if now is None or rules_version(now) == ref["version"]:
+        return None
+    return f"version {ref['version']}, now {rules_version(now)}"
+
+
+def _rules_file(conn, path: pathlib.Path, pkg: dict) -> dict | None:
+    """#2637 L3: the rules file of the package's read, <working dir>/<layer.run_output rules_dir>/rules-<command>-<version>.md, written once for each version."""
+    ins = pkg.get("instruction")
+    row = conn.execute("SELECT value FROM cfg_setting WHERE key='layer.run_output' AND inactive=0").fetchone()
+    sub = json.loads(row[0]).get("rules_dir") if row else None
+    if not ins or not sub:      # without cfg_setting layer.run_output rules_dir, the view carries the instruction itself
+        return None
+    v = rules_version(ins)
+    rf = path.parent / sub / f"rules-{str(pkg.get('command')).lower()}-{v}.md"
+    if not rf.exists():
+        rf.parent.mkdir(parents=True, exist_ok=True)
+        rf.write_text("".join([f"# The rules of {pkg.get('command')} -- version {v}\n\n"] + instruction_lines(ins)), encoding="utf-8")
+    return {"file": rf.as_posix(), "version": v}
+
+
 def _write(conn, path: pathlib.Path, pkg: dict, run_id: str | None = None) -> int:
     """#2637 design v2 F1: the package is kept in read_packet (what the Answer and Record commands read; no JSON file is written) and its
     readable view is written for the reader: <name>.md, or <name>-part-<n>.md where it is split. Returns the packet id."""
@@ -210,6 +261,9 @@ def _write(conn, path: pathlib.Path, pkg: dict, run_id: str | None = None) -> in
     _mark_classes(conn, pkg)
     pid = readanswer.record_packet(conn, pkg, [], run_id)
     pkg["packet"] = pid
+    ref = _rules_file(conn, path, pkg)
+    if ref:
+        pkg["rules"] = ref
     parts = view(conn, pkg)
     paths = [path.with_suffix(".md") if len(parts) == 1 else path.with_name(f"{path.stem}-part-{i}.md") for i in range(1, len(parts) + 1)]
     for p, text in zip(paths, parts):

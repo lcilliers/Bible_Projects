@@ -86,10 +86,48 @@ def _wordnet(conn, term_ids: list) -> tuple[dict, dict]:
     return net, rel
 
 
-def _seeds(rows, net, rel) -> dict:
-    """The seed grouping from the WordNet tables, as a proposal for the researcher to amend by meaning: the surfaces joined by a same_base or both pair (one word family) are one seed; a
-    surface with no WordNet entry (a phrase, a surface the tables do not hold, kind no_pair or not in WordNet) is a subgroup on its own (researcher, 2026-11-24: it still goes through the
-    subgroup analysis). Returns {term_id: seed name}."""
+def _stem(word: str) -> str:
+    """A head word cut to its stem for joining phrases with no family (moved, moves -> mov)."""
+    for suf in ("ing", "ed", "es", "s"):
+        if len(word) > len(suf) + 2 and word.endswith(suf):
+            return word[: -len(suf)]
+    return word
+
+
+def _fold_alone(conn, rows, alone: set, base: dict, family_of: dict) -> dict:
+    """#2645 (researcher, 2026-11-30: 'fold the phrases into their word families'): a surface with no WordNet pair (a phrase, kind no_pair, not in WordNet) joins the word family it is built
+    on, tried in order: its own base, each word of it, each word's base (surface_term), then a word of four letters or more that begins a family surface (yearn -> yearned). Where no
+    family takes it, phrases that share a head word stem are one seed (moved him, moves him). Returns {term_id: family root term_id, or a stem key 'stem:<stem>'}."""
+    key = {r[2].lower(): family_of[r[1]] for r in rows if r[1] not in alone}      # a family's own surfaces first: desirable's base 'desire' never takes the word desire
+    for r in rows:
+        if r[1] not in alone:
+            key.setdefault((base.get(r[1]) or r[2]).lower(), family_of[r[1]])
+    out = {}
+    for r in rows:
+        if r[1] not in alone:
+            continue
+        words = [w.replace("’s", "").replace("'s", "") for w in r[2].lower().split()]
+        tries = [(base.get(r[1]) or r[2]).lower()] + words
+        hit = next((key[w] for w in tries if w in key), None)
+        if hit is None:
+            for w in words:
+                b = conn.execute("SELECT b.surface FROM surface_term t JOIN surface_term b ON b.id=t.base_id WHERE t.deleted=0 AND t.surface=?", (w,)).fetchone()
+                if b and b[0].lower() in key:
+                    hit = key[b[0].lower()]
+                    break
+        if hit is None:
+            hit = next((key[k] for w in words if len(w) >= 4 for k in sorted(key) if k.startswith(w)), None)
+        if hit is None and len(words) > 1:
+            hit = "stem:" + _stem(words[0])
+        if hit is not None:
+            out[r[1]] = hit
+    return out
+
+
+def _seeds(rows, net, rel, conn=None, base=None) -> dict:
+    """The seed grouping from the WordNet tables, as a proposal for the researcher to amend by meaning: the surfaces joined by a same_base or both pair (one word family) are one seed. A
+    surface with no WordNet pair (a phrase, a surface the tables do not hold, kind no_pair or not in WordNet) joins the word family it is built on (#2645, `_fold_alone`); one that no family
+    takes is a subgroup on its own (researcher, 2026-11-24: it still goes through the subgroup analysis). The seed is named by its family's own surfaces. Returns {term_id: seed name}."""
     parent = {r[1]: r[1] for r in rows}
 
     def find(x):
@@ -102,11 +140,27 @@ def _seeds(rows, net, rel) -> dict:
         for other, ptype, _ in lst:
             if ptype in ("same_base", "both") and tid in parent and other in parent and tid not in alone and other not in alone:
                 parent[find(tid)] = find(other)
-    names = {r[1]: r[2] for r in rows}
     comp = collections.defaultdict(list)
     for r in rows:
-        comp[find(r[1])].append(r[2])
-    return {r[1]: ("; ".join(sorted(comp[find(r[1])])) if r[1] not in alone else r[2]) for r in rows}
+        if r[1] not in alone:
+            comp[find(r[1])].append(r[2])
+    seed = {r[1]: "; ".join(sorted(comp[find(r[1])])) for r in rows if r[1] not in alone}
+    folded = _fold_alone(conn, rows, alone, base or {}, {r[1]: find(r[1]) for r in rows if r[1] not in alone}) if conn is not None else {}
+    heads = collections.defaultdict(set)
+    for r in rows:
+        if isinstance(folded.get(r[1]), str):
+            heads[folded[r[1]]].add(r[2].lower().split()[0])
+    for r in rows:
+        if r[1] not in alone:
+            continue
+        f = folded.get(r[1])
+        if isinstance(f, int):
+            seed[r[1]] = "; ".join(sorted(comp[f]))
+        elif isinstance(f, str) and sum(1 for x in rows if folded.get(x[1]) == f) > 1:
+            seed[r[1]] = "; ".join(sorted(heads[f]))
+        else:
+            seed[r[1]] = r[2]
+    return seed
 
 
 # ══ pull ═══════════════════════════════════════════════════════════════════════════════════════
@@ -126,11 +180,11 @@ def _pull(conn, s, cid, cname, rows, out_dir):
     groups = {r[0]: r[1] for r in conn.execute("SELECT id, name FROM collection_subgroup WHERE deleted=0 AND collection_id=? AND status!='retired'", (cid,))}
     tids = [r[1] for r in rows]
     net, rel = _wordnet(conn, tids)
-    seed = _seeds(rows, net, rel)
     name_of = {r[1]: r[2] for r in rows}
     base = {}
     for tid, surf, bsurf in conn.execute("SELECT t.id, t.surface, b.surface FROM surface_term t LEFT JOIN surface_term b ON b.id=t.base_id WHERE t.id IN (%s)" % ",".join("?" * len(tids)), tids):
         base[tid] = bsurf or surf
+    seed = _seeds(rows, net, rel, conn, base)
     out = []
     for iid, tid, surface, strong, gid, state, reason in rows:
         kind, gno, inw = net.get(tid, (None, None, 0))

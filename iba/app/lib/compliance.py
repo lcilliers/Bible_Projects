@@ -40,7 +40,20 @@ def _today() -> str:
     return datetime.date.today().strftime("%Y%m%d")
 
 
-MODES = ("standard", "developer")
+MODES = ("standard", "developer", "run")      # run: a session that runs the analytic package (#2637 L1)
+
+
+def run_start(conn) -> dict:
+    """cfg_setting layer.run_start (#2637 L1): what a run session is given -- `rules`, the ids delivered at its start; `point_of_use_drop`,
+    what the point-of-use hook leaves out in it; `close_skip`, the close checks it does not run. {} where it is not configured."""
+    row = conn.execute("SELECT value FROM cfg_setting WHERE key='layer.run_start' AND inactive=0").fetchone()
+    return json.loads(row[0]) if row else {}
+
+
+def session_mode(cfg, session_id: str) -> str:
+    """The mode the session's compliance file declares (standard where it has none)."""
+    path = find_file(cfg, session_id) if session_id else None
+    return parse(path)["mode"] if path else "standard"
 
 
 def study_active(conn) -> bool:
@@ -107,10 +120,11 @@ def rules(conn, mode: str = "standard") -> list[dict]:
     are left out (value_settings)."""
     allowed = deliver_set(conn, mode)
     values = value_settings(conn) | (point_of_use(conn) or set())
+    only = set(run_start(conn).get("rules") or []) if mode == "run" else None      # #2637 L1: a run session is given the reading rules only
     out = []
     for r in conn.execute("SELECT key, value FROM cfg_setting WHERE module='governance' AND "
                           "inactive=0 ORDER BY key"):
-        if f"G:{r[0]}" in values or r[0] in values:
+        if f"G:{r[0]}" in values or r[0] in values or (only is not None and f"G:{r[0]}" not in only):
             continue
         try:
             text = json.loads(r[1])
@@ -119,13 +133,13 @@ def rules(conn, mode: str = "standard") -> list[dict]:
         out.append(dict(id=f"G:{r[0]}", key=r[0], text=str(text)))
     for r in conn.execute("SELECT id, class, rule_key, rule_text, enforcement_status, deliver_when "
                           "FROM cfg_behaviour_rule WHERE active=1 ORDER BY id"):
-        if r[5] not in allowed or f"B:{r[0]}" in values:
+        if r[5] not in allowed or f"B:{r[0]}" in values or (only is not None and f"B:{r[0]}" not in only):
             continue
         out.append(dict(id=f"B:{r[0]}", key=f"{r[1]}.{r[2]}", text=r[3],
                         status=r[4]))
     for r in conn.execute("SELECT id, rule_key, rule_text FROM cfg_escalation WHERE active=1 "
                           "ORDER BY id"):
-        if f"E:{r[0]}" in values:
+        if f"E:{r[0]}" in values or (only is not None and f"E:{r[0]}" not in only):
             continue
         out.append(dict(id=f"E:{r[0]}", key=r[1], text=r[2]))
     return out

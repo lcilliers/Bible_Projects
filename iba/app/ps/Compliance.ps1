@@ -41,7 +41,7 @@ param(
     [string] $Action,
     [ValidateSet('Start')]
     [string] $Phase,
-    [ValidateSet('Standard', 'Developer')]
+    [ValidateSet('Standard', 'Developer', 'Run')]
     [string] $Mode = 'Standard',
     [switch] $Trace
 )

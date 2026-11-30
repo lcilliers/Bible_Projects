@@ -560,6 +560,10 @@ def propose(ctx: Ctx) -> Outcome:
     # .strip() first: a blank or whitespace-only -Where/-Set means none (#579)
     where = json.loads((ctx.params.get("Where") or "").strip() or "{}")
     set_ = json.loads((ctx.params.get("Set") or "").strip() or "{}")
+    if (ctx.params.get("SetFile") or "").strip():      # #2645: a value over the Windows command-line limit (32767) is given as a UTF-8 JSON file
+        if set_:
+            raise ValueError("give -Set or -SetFile, not both")
+        set_ = json.loads(pathlib.Path(ctx.params["SetFile"].strip()).read_text(encoding="utf-8"))
     question = ctx.params.get("Question", f"{op} on {table} — approve?")
     title = ctx.params.get("Title")
 

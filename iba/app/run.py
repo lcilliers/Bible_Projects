@@ -250,9 +250,19 @@ def run_step(package: str, step_id: str, params: dict, run_id: str) -> dict:
             if ctx.word:                                   # post-delta only for scoped runs
                 _snapshot(db, cfg, run_id, ctx.word, "post")
 
+    terse = _terse(cfg, step_id)
     db.close()
     return {"step": step_id, "condition": outcome.condition, "path": path,
-            "message": message, "counts": outcome.counts}
+            "message": message, "counts": outcome.counts, "terse": terse}
+
+
+def _terse(cfg, step_id: str) -> bool:
+    """#2637 L5: a step that cfg_setting layer.run_output names in terse_steps prints no run header in its PS wrapper (only the result line)."""
+    try:
+        raw = cfg.conn.execute("SELECT value FROM cfg_setting WHERE key='layer.run_output'").fetchone()
+        return bool(raw) and step_id in (json.loads(raw[0]).get("terse_steps") or [])
+    except Exception:
+        return False
 
 
 def main() -> int:

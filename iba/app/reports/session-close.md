@@ -1,6 +1,6 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T10:12:16Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-30T10:40:18Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
 - session: `0f56f524-75a3-4205-b5e6-d7008d6dfb8b` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T10:04:01Z; window base commit `4ea958b9129fad1c411cb969e738956f961b9581`
 - compliance file: `Logs/compliance/COMPLIANCE-20261130-0f56f524.md`; session log: `Logs/SESSION-LOG-20261130-desire-grouping-run.md`
@@ -89,4 +89,4 @@ _no finding_
 
 _no finding_
 
-- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T10:04:01Z is FAIL: 1 unstated refusal(s), 0 crash(es), 0 other file(s), 37 call(s) outside the package (2026-11-30T10:04:02 Skill: {"skill": "start-run"}; 2026-11-30T10:04:06 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T10:04:08 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2637
+- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T10:04:01Z is FAIL: 1 unstated refusal(s), 0 crash(es), 0 other file(s), 128 call(s) outside the package (2026-11-30T10:04:02 Skill: {"skill": "start-run"}; 2026-11-30T10:04:06 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T10:04:08 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2637

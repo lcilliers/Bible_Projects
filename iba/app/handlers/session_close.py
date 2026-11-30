@@ -659,13 +659,32 @@ def _sc16(tpath, designed_stops=()) -> list[dict]:
             for k, fs in groups.items() if len(fs) > 1]
 
 
+def _sc18(cfg, db, since) -> list[dict]:
+    """#2637 L2: the Cycle audit (B:138) of every collection the run session served a packet of, from the session's start. A collection whose
+    audit does not pass is a finding; a run session that served no packet is one too."""
+    from ..lib import cycleview
+    colls = [r[0] for r in db.conn.execute("SELECT DISTINCT collection FROM read_packet WHERE created_at >= ? ORDER BY 1", (since,))]
+    if not colls:
+        return [dict(key="SC18:none", step="SC18", text=f"a run session served no packet since {since}")]
+    F = []
+    for c in colls:
+        r = cycleview.build(db.conn, cfg, c, None, since)
+        if r["verdict"] != "pass":
+            F.append(dict(key=f"SC18:{re.sub(r'[^a-z0-9]+', '-', c.lower())}", step="SC18",
+                          text=f"the Cycle audit of {c} since {since} is {r['verdict'].upper()}: {len(r['unstated'])} unstated refusal(s), "
+                               f"{len(r['crashes'])} crash(es), {len(r['other_files'])} other file(s), {len(r['calls'])} call(s) outside the package"
+                               + (f" ({'; '.join(str(x)[:90] for x in r['calls'][:3])})" if r["calls"] else "")))
+    return F
+
+
 # ── report ───────────────────────────────────────────────────────────────────────────────────
 _STEP_TITLES = {"SC1": "SC1 Session and window", "SC2": "SC2 Spine (FATAL)",
                 "SC3": "SC3 Researcher's words recorded", "SC4": "SC4 Open items in the register",
                 "SC5": "SC5 Analysis integrity", "SC6": "SC6 Rule compliance",
                 "SC8": "SC8 Session log", "SC9": "SC9 Decisions reached their targets",
                 "SC10": "SC10 BUILD.md coverage", "SC15": "SC15 Control files",
-                "SC16": "SC16 Claude's repeated failures", "SC17": "SC17 Project map current"}
+                "SC16": "SC16 Claude's repeated failures", "SC17": "SC17 Project map current",
+                "SC18": "SC18 Run audit (a run session)"}
 
 
 def _write_report(ctx, ident, F, info) -> pathlib.Path:
@@ -675,7 +694,7 @@ def _write_report(ctx, ident, F, info) -> pathlib.Path:
              f"remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared "
              f"by fixing it, or by a disposition in the compliance file's `## Close dispositions` "
              f"that the check accepts. **The commit is blocked while any finding is open.**", "",
-             f"- session: `{ident.get('session_id')}` ({ident.get('how')}); started "
+             f"- session: `{ident.get('session_id')}` ({ident.get('how')}; mode {ident.get('mode', 'standard')}); started "
              f"{ident.get('start')}; window base commit `{ident.get('base') or '--'}`",
              f"- compliance file: `{ident.get('compliance') or '--'}`; session log: "
              f"`{ident.get('log') or '--'}`",
@@ -728,10 +747,15 @@ def check(ctx: Ctx) -> Outcome:
     if since and not base:
         F.append(dict(key="SC1:base", step="SC1", text=f"no commit before the session start {since}"))
     changed = sw.changed_files(base) if base else []
+    # #2637 L2: a run session (compliance file `Mode: run`) skips the checks layer.run_start close_skip names and is audited by SC18
+    mode = compliance.session_mode(cfg, session_id) if session_id else "standard"
+    skip = set(compliance.run_start(db.conn).get("close_skip") or []) if mode == "run" else set()
+    ident["mode"] = mode
     # SC2 -- FATAL first
-    from ..lib.stepapi import Step
-    sf = spine_mod.compute(cfg, db.conn, Step(cfg))
-    F += [dict(key=k, step="SC2", text=t) for k, t in spine_mod.finding_lines(sf)]
+    if "SC2" not in skip:
+        from ..lib.stepapi import Step
+        sf = spine_mod.compute(cfg, db.conn, Step(cfg))
+        F += [dict(key=k, step="SC2", text=t) for k, t in spine_mod.finding_lines(sf)]
     handles = _Handles(db)
     state = {"have_baseline": False, "baseline": []}
     if session_id and since:
@@ -755,10 +779,14 @@ def check(ctx: Ctx) -> Outcome:
         ident["log"] = log.relative_to(root).as_posix() if log else None
         F += f89
         F += _sc10(cfg, base, changed)
-        F += [dict(key=k, step="SC15", text=t)
-              for k, t in cfgquality.find_control_file_problems(db.conn, root)]
+        if "SC15" not in skip:
+            F += [dict(key=k, step="SC15", text=t)
+                  for k, t in cfgquality.find_control_file_problems(db.conn, root)]
         F += _sc16(tpath, cfg.required_setting("session_close.sc16_designed_stops"))
-        F += _sc17(cfg, db, root, changed, since, base)
+        if "SC17" not in skip:
+            F += _sc17(cfg, db, root, changed, since, base)
+        if mode == "run":
+            F += _sc18(cfg, db, since)
         info["publish"] = _sc12(cfg, db, root, changed, since)
         disp = compliance.parse(cpath)["dispositions"] if cpath else {}
     else:

@@ -170,6 +170,23 @@ def usage_for(root: Path, ops) -> list[tuple[str, list[str]]]:
     return out
 
 
+def run_drop(conn, root: Path, session_id: str) -> set[str]:
+    """#2637 L1: in a run session (its compliance file says `Mode: run`), the kinds layer.run_start point_of_use_drop names (a rule
+    prefix such as M, or `usage` for the USER-GUIDE lines); an empty set in any other session."""
+    if not session_id:
+        return set()
+    try:
+        row = conn.execute("SELECT value FROM cfg_setting WHERE key='compliance.dir' AND inactive=0").fetchone()
+        d = root / json.loads(row[0]) if row else None
+        hits = sorted(d.glob(f"COMPLIANCE-*-{session_id[:8]}.md")) if d and d.is_dir() else []
+        if not hits or not re.search(r"^Mode:\s*run\s*$", hits[-1].read_text(encoding="utf-8"), re.M | re.I):
+            return set()
+        row = conn.execute("SELECT value FROM cfg_setting WHERE key='layer.run_start' AND inactive=0").fetchone()
+        return set(json.loads(row[0]).get("point_of_use_drop") or []) if row else set()
+    except (OSError, ValueError, sqlite3.Error):
+        return set()
+
+
 def main() -> None:
     try:
         payload = json.load(sys.stdin)
@@ -187,8 +204,12 @@ def main() -> None:
             return
         conn = sqlite3.connect(f"file:{Path(db).as_posix()}?mode=ro", uri=True, timeout=2)
         rules = rules_for(conn, ops)
+        drop = run_drop(conn, root, payload.get("session_id", ""))
         conn.close()
         usage = [u for u in usage_for(root, ops) if u[1]]
+        if drop:      # #2637 L1: a run session reads the rules of each read in its rules file (L3) and the run procedure in /start-run
+            rules = [r for r in rules if r[0].partition(":")[0] not in drop]
+            usage = [] if "usage" in drop else usage
         state_path = root / ".claude" / ".rules-shown.json"
         session = payload.get("session_id", "")
         try:

@@ -37,6 +37,7 @@
       LayerNext -Collection <name>   say what to do next in the layered reading, from the ledger alone: the subgroup in flight, the step, its state and the verbs; a step of a subgroup is refused while another subgroup is further through its loop and not finished (escalation #2538)
       ReadWords -Collection <name> -Subgroup <name>   the package of the next words of one subgroup to read (step S1): the instruction of this read from cfg_setting layer.read_types, only these words' occurrences, verses and lexicon, and the answer to fill; opens S1 for the subgroup if needed (escalation #2538)
       Answer -Packet <n> -Item <item> [-Parent <id>] -Set 'field=value',...   stage one answer item of a packet (read_answer), its own checks first; -AnswerId <n> replaces, -AnswerId <n> -Withdraw withdraws (#2637)
+      Answer -Packet <n> -Items '[{"item":..,"parent":..,"set":{..}},..]'   every item of a packet in one call, each checked as its own Answer; refused ones listed by place (#2637 L4)
       AnswerList -Packet <n>               the items staged on a packet and what it still asks for
       CheckAnswer -Packet <n>              every check of the packet's Record command at once on the staged items, each problem with its rule; nothing written (#2637)
       Cycle -Collection <name> [-Subgroup <name>] [-Since <ISO time>]   the reading cycle and the B:138 audit of a run, as a report (#2637 X6, X7)
@@ -114,6 +115,7 @@ param(
     [string] $Parent,
     [string] $AnswerId,
     [string[]] $Set,
+    [string] $Items,
     [switch] $Withdraw,
     [switch] $Isolate,
     [switch] $Check,
@@ -139,13 +141,20 @@ foreach ($p in @('Collection', 'Verse', 'Word', 'Name', 'Surface', 'Limit', 'Sta
 }
 # #2637 design v2: the fields of an answer item pass whole, UTF-8 JSON in base64, so no text is split at a comma or re-quoted on the way to Python
 if ($PSBoundParameters.ContainsKey('Set')) { $paramArgs += @('--param', "Set=$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @($Set) -Compress))))") }
+# #2637 L4: -Items (every answer item of a packet, one JSON array) goes to Python through a file of this wrapper's own, which the handler reads and deletes
+if ($PSBoundParameters.ContainsKey('Items')) {
+    $itemsFile = [IO.Path]::GetTempFileName()
+    [IO.File]::WriteAllText($itemsFile, $Items, [Text.UTF8Encoding]::new($false))
+    $paramArgs += @('--param', "ItemsFile=$itemsFile")
+}
 if ($Withdraw) { $paramArgs += @('--param', 'Withdraw=true') }
 if ($Check) { $paramArgs += @('--param', 'Check=true') }
 if ($Isolate) { $paramArgs += @('--param', 'Isolate=true') }
 
-Write-IbaRunHeader -WorkPackage 'collection-build' -Step $stepId -RunId $runId
 $json = python -m iba.app.run collection-build --step $stepId --run-id $runId @paramArgs
 $code = $LASTEXITCODE
 $res = $json | ConvertFrom-Json
+# #2637 L5: the steps cfg_setting layer.run_output names print no run header (the run id stays in the run table)
+if (-not ($res.PSObject.Properties['terse'] -and $res.terse)) { Write-IbaRunHeader -WorkPackage 'collection-build' -Step $stepId -RunId $runId }
 Write-IbaStepResult -Step $stepId -Message $res.message -Code $code
 exit $code

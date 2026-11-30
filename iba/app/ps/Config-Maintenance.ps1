@@ -56,6 +56,8 @@
 .PARAMETER Op       (Propose) insert | update | delete
 .PARAMETER Where    (Propose) JSON object identifying the row, e.g. '{"key":"passage.review_over"}'
 .PARAMETER Set      (Propose) JSON object of the new values, e.g. '{"value":"12"}'
+.PARAMETER SetFile  (Propose) a UTF-8 file holding the -Set JSON, for a value longer than the Windows command line takes (32767
+                      characters; #2645). Give -Set or -SetFile, not both; a resume with -RunId gives the same file again.
 .PARAMETER Title    (Propose) REQUIRED. A short, title-shaped name for the change (<=60 chars, no
                       "--" clause-stitching) -- this becomes the escalation's short_description
                       directly. Escalation #1326, 2026-08-31: -Question used to be forced to serve
@@ -92,6 +94,7 @@ param(
     [string] $Op,
     [string] $Where,
     [string] $Set,
+    [string] $SetFile,
     [string] $Title,
     [string] $Question,
     [string] $RunId,
@@ -140,6 +143,7 @@ if ($Step -eq 'Propose') {
     $paramArgs += @('--param', "Table=$Table", '--param', "Op=$Op")
     if ($Where)    { $paramArgs += @('--param', "Where=$Where") }
     if ($Set)      { $paramArgs += @('--param', "Set=$Set") }
+    if ($SetFile)  { $paramArgs += @('--param', "SetFile=$((Resolve-Path $SetFile).Path)") }    # #2645: a value too long for the command line
     if ($Title)    { $paramArgs += @('--param', "Title=$Title") }
     if ($Question) { $paramArgs += @('--param', "Question=$Question") }
 }
