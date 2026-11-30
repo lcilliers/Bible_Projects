@@ -1,10 +1,10 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T10:54:46Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-11-30T11:08:47Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `3494eebe-26c7-4bfb-8a62-b9a1dd1afe5c` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T10:43:04Z; window base commit `514a6e48d5dd76e2d4f1b86a88ea3118cdbfec63`
-- compliance file: `Logs/compliance/COMPLIANCE-20261130-3494eebe.md`; session log: `Logs/SESSION-LOG-20261130-desire-ambition-run.md`
-- **open findings: 0**; cleared by disposition: 3
+- session: `5d9e3f8c-524b-401b-bab6-0f065fb0317e` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T10:56:07Z; window base commit `d202cd126c82b3b8f713d656e21bdfb4f6263d3d`
+- compliance file: `Logs/compliance/COMPLIANCE-20261130-5d9e3f8c.md`; session log: `Logs/SESSION-LOG-20261130-desire-appetite-run.md`
+- **open findings: 0**; cleared by disposition: 1
 
 
 ## Contents
@@ -43,7 +43,7 @@ _no finding_
 <a id="sc3-researchers-words-recorded"></a>
 ## SC3 Researcher's words recorded
 
-- cleared `SC3:76fbaad3`: researcher message 2026-11-30T10:46 is too short to be matched; name where it is recorded: "Other session paused" -- disposition: recorded in #2645 v11
+_no finding_
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
@@ -85,8 +85,8 @@ _no finding_
 
 _no finding_
 
-- cleared `SC16:Escalation.ps1_-Action_Raise`: Escalation.ps1 -Action Raise failed 2 times this session: [31;1mEscalation.ps1: [31;1mA parameter cannot be found that matches parameter name 'Title'.[0m; error: short_description is 94 chars, over the 60-char title limit. It must read like a title/subject naming the topic - -- disposition: carried #2645
+_no finding_
 
 _no finding_
 
-- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T10:43:04Z is FAIL: 5 unstated refusal(s), 0 crash(es), 0 other file(s), 66 call(s) outside the package (2026-11-30T10:43:50 Bash: grep -o "configmaint.propose [a-z-]* *[a-z ]*:" "/c/Users/leroux; 2026-11-30T10:43:55 PowerShell: foreach ($p in @(@(2646,'cfg_method_rule 243 (GP-01)'),@(2; 2026-11-30T10:43:59 PowerShell: foreach ($p in @(@(2646,'cfg_method_rule 243 (GP-01)'),@(2) -- disposition: carried #2645
+- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T10:56:07Z is FAIL: 1 unstated refusal(s), 0 crash(es), 0 other file(s), 56 call(s) outside the package (2026-11-30T10:56:09 Skill: {"skill": "start-run", "args": "2645 continue"}; 2026-11-30T10:56:11 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T10:56:13 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
