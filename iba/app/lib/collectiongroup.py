@@ -175,8 +175,9 @@ def pull(conn, cfg, name: str, out_dir: pathlib.Path) -> tuple[pathlib.Path, int
 
 
 def _pull(conn, s, cid, cname, rows, out_dir):
-    """Step S1 of the new build (researcher, 2026-11-24, #2538): the data pulled is the surfaces of the collection and what the WordNet tables say about them. It does not read verse_lexical or
-    the verses: that comes in the subgroup loop, for one subgroup at a time. One row for each surface; the file's `groups` list starts from the seed grouping (or the live subgroups, when there are some)."""
+    """Step S1 of the new build (researcher, 2026-11-24, #2538): the data pulled is the surfaces of the collection and what the WordNet tables say about them, and (#2656 G1) each surface's codes in
+    the collection with their count, gloss and rendering share, and the current subgroups' makeup. It does not read the verses: that comes in the subgroup
+    loop, for one subgroup at a time. One row for each surface; the file's `groups` list starts from the seed grouping (or the live subgroups, when there are some)."""
     groups = {r[0]: r[1] for r in conn.execute("SELECT id, name FROM collection_subgroup WHERE deleted=0 AND collection_id=? AND status!='retired'", (cid,))}
     tids = [r[1] for r in rows]
     net, rel = _wordnet(conn, tids)
@@ -193,12 +194,32 @@ def _pull(conn, s, cid, cname, rows, out_dir):
                     "wordnet": {"in_wordnet": bool(inw), "network_kind": kind, "network_group": gno, "pairs_in_collection": len(neighbours), "neighbours": neighbours[:s.get("max_neighbours", 12)]},
                     "seed_group": seed[tid], "current": {"state": state, "group": groups.get(gid)},
                     "fill": {"group": groups.get(gid) or seed[tid], "reason": "", "certainty": "decided | uncertain", "uncertain": ""}})
+    from . import subgroupreview as sr      # #2656 G1: each surface's codes with count, gloss and rendering share; the current subgroups' makeup
+    from .cfg import Cfg as _Cfg
+    try:
+        sc = sr.surface_codes(conn, _Cfg.on(conn), cname)
+    except Exception as exc:      # the makeup is evidence beside the grouping; a fault in it is named in the package, the grouping goes on
+        sc, makeup_fault = {}, f"the makeup could not be read: {exc}"
+    else:
+        makeup_fault = None
+    for r in out:
+        r["codes"] = sc.get(r["surface"], [])
     names = sorted(groups.values()) or sorted(set(seed.values()))
     from . import readcommands as rc      # the grouping under the read contract (#2637 v20 K3): its instruction, rules, refusals and readable view
     from .cfg import Cfg
     rt = rc.settings(Cfg.on(conn))["grouping"]
     data = {"command": "GroupPull", "collection": cname, "step": "grouping", "pulled": _now(), "instruction": rc.instruction(conn, rt), "asks": s["asks"],
             "groups": [{"name": n, "definition": ""} for n in names], "rows": out}
+    if groups:      # #2656 G1: what each current subgroup holds, and the codes under more than one (information for 3.2, never a reason to merge)
+        try:
+            mk = sr.makeup(conn, _Cfg.on(conn), cname)
+            data["makeup"] = [{"subgroup": g["name"], "occurrences": g["occurrences"], "verse_count": g["verses"], "codes": g["codes"], "excluded": g["excluded"],
+                               "screen_pairs": len(mk["pairs"].get(gid, []))} for gid, g in sorted(mk["groups"].items(), key=lambda kv: -kv[1]["occurrences"])]
+            data["codes_under_more_than_one_subgroup"] = mk["shared"]
+        except Exception as exc:
+            makeup_fault = f"the makeup could not be read: {exc}"
+    if makeup_fault:
+        data["makeup_fault"] = makeup_fault
     # #2637 design v2 F1: the answer form the Answer command fills (items group and placement); GroupRecord takes it assembled from the items
     data["answer"] = {"command": "GroupPull", "collection": cname, "groups": [dict(g) for g in data["groups"]],
                       "rows": [{"surface": r["surface"], "fill": dict(r["fill"])} for r in out]}

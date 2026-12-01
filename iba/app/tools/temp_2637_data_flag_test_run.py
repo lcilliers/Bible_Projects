@@ -65,6 +65,7 @@ def main(db, coll="taste"):
     case("G1 the grouping is recorded", o.condition == "ok", (c.message[:400], o.message[:400]))
 
     # ── S1: a flag on the first word ──
+    at.review_if_asked(cfg, coll, gname, r)      # #2656 (GP-05): the review before S1, where it is asked
     s1_lid, s1_vl, s1_ref = None, None, ""
     for k in range(20):
         o = h.read_words(ctx(cfg, "collection.read_words", Collection=coll, Subgroup=gname))

@@ -598,8 +598,8 @@ def _answer_input(ctx: Ctx, expect: str | None, whole: bool = True):
         return fail("refused", "-Packet is required: the number of the packet the read printed")
     conn = ctx.cfg.conn
     try:
-        data, p = ra.assemble(conn, pid)
-        ra.open_packet(conn, p["id"])
+        data, p = ra.assemble_unit(conn, pid)      # #2654: a part of a unit served in parts gives the answer of every part together
+        ra.open_unit(conn, p["id"])
     except ra.AnswerError as exc:
         return fail("refused", str(exc))
     if expect and p["command"] != expect:
@@ -632,6 +632,15 @@ def _packet_note(ctx: Ctx, r: dict, record: str) -> str:
     p = ra.packet(ctx.cfg.conn, pid)
     ref = (p.get("package") or {}).get("rules")
     rules = f"the rules of this read, read once (version {ref['version']}): {ref['file']}. " if ref else ""
+    unit = ra.unit_packets(ctx.cfg.conn, p)
+    if len(unit) > 1:      # #2654 (B:139): the unit is served in parts, each answered on its own packet and recorded together
+        views = []
+        for q in unit:
+            views.append(f"part {unit.index(q) + 1}, packet {q}: {'; '.join(ra.packet(ctx.cfg.conn, q)['views'])}")
+        return (f"served in {len(unit)} parts (the package is over its limit, cfg_setting layer.read_types package_max_chars; B:139): packets {', '.join(map(str, unit))}; {rules}"
+                f"read each part in turn: {' | '.join(views)}. Answer the items of each part on its own packet: Collection-Build.ps1 -Action Answer -Packet <part's packet> "
+                f"-Item <item> [-Parent <id>] -Set 'field=value',... (each view lists the items); what is still unanswered: -Action AnswerList -Packet <part's packet>; "
+                f"every check of the whole unit, nothing written: -Action CheckAnswer -Packet {pid}; then, once, for every part: -Action {record} -Packet {pid}")
     return (f"packet {pid}; {rules}read its view: {'; '.join(p['views'])}. Answer each item: Collection-Build.ps1 -Action Answer -Packet {pid} -Item <item> [-Parent <id>] -Set 'field=value',... "
             f"(the view lists the items); what is still unanswered: -Action AnswerList -Packet {pid}; every check, nothing written: -Action CheckAnswer -Packet {pid}; "
             f"then: -Action {record} -Packet {pid}")
@@ -752,6 +761,60 @@ def _register(ctx: Ctx, path) -> str:
 def _answer_of(data):
     """The answer of a read command: the file is the answer itself, or the whole package with its `answer` filled."""
     return data["answer"] if isinstance(data, dict) and isinstance(data.get("answer"), dict) and "instruction" in data else data
+
+
+@_logged
+def read_review(ctx: Ctx) -> Outcome:
+    """ReadReview (#2656, GP-05): the review of one subgroup before its S1 opens: its size and makeup, the screen pairs to keep or exclude, and over the
+    review size the decision to keep it or split it along its own differences (lib/readcommands.py read_review, lib/subgroupreview.py)."""
+    from ..lib import layerreading as lr
+    from ..lib import readcommands as rc
+    from ..lib import subgroupreview as sr
+    coll, sub = str(ctx.params.get("Collection", "")).strip(), str(ctx.params.get("Subgroup", "")).strip()
+    if not coll or not sub:
+        return fail("refused", "-Collection and -Subgroup are required (a subgroup is reviewed on its own)")
+    root = ctx.cfg.setting("layer.working_dir")
+    if not root:
+        return fail("refused", "cfg_setting layer.working_dir is missing")
+    try:
+        r = rc.read_review(ctx.cfg.conn, ctx.cfg, ctx.run_id, coll, sub, pathlib.Path(root))
+    except rc.ReadNext as exc:
+        ctx.cfg.conn.commit()
+        return ok(str(exc))
+    except (rc.ReadError, lr.LayerError, sr.ReviewError) as exc:
+        return fail("refused", str(exc))
+    ctx.cfg.conn.commit()
+    what = f"{r['screen_pairs']} screen pair(s)" + ("; over the review size: keep or split" if r["over_the_review_size"] and not r["loop_started"] else "")
+    return ok(f"review package of the subgroup: {what} ({r['chars']} characters, {r['seconds']} s): " + _packet_note(ctx, r, "RecordReview"), pairs=r["screen_pairs"])
+
+
+@_logged
+def record_review(ctx: Ctx) -> Outcome:
+    """RecordReview (#2656, GP-05): check the ReadReview answer staged on the packet whole and write it: each screen pair kept or excluded, the subgroup
+    kept or split into new subgroups, the review marked; -Check previews."""
+    from ..lib import collectionindex as ci
+    from ..lib import layerreading as lr
+    from ..lib import readcommands as rc
+    from ..lib import subgroupreview as sr
+    conn = ctx.cfg.conn
+    got = _answer_input(ctx, "ReadReview")
+    if isinstance(got, Outcome):
+        return got
+    data, pid = got
+    try:
+        r = rc.record_review(conn, ctx.cfg, ctx.run_id, data, keep=not _flag(ctx, "Check"))
+    except rc.ReadNext as exc:
+        conn.commit()
+        return ok(str(exc))
+    except (rc.ReadError, lr.LayerError, sr.ReviewError, ci.IndexError_) as exc:
+        conn.rollback()
+        return fail("refused", str(exc))
+    line = f"{r['excluded']} pair(s) excluded, {r['kept']} kept" + (f", split into {r['split_into']} new subgroup(s)" if r["split_into"] else "")
+    if r.get("preview"):
+        return ok("PREVIEW (nothing written): " + line)
+    conn.commit()
+    _packet_done(ctx, pid)
+    return ok(line + f". Next: {r['next']}", excluded=r["excluded"], kept=r["kept"])
 
 
 @_logged

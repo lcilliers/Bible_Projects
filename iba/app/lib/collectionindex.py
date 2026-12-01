@@ -181,7 +181,8 @@ def place(conn, run_id: str, collection: str, group: str | None, surfaces: list,
     done, plan = [], []
     for s in names:
         t = conn.execute("SELECT id FROM surface_term WHERE deleted=0 AND surface=?", (s,)).fetchone()
-        rows = conn.execute("SELECT id, strong FROM collection_subgroup_surface WHERE deleted=0 AND collection_id=? AND term_id=?", (cid, t[0] if t else -1)).fetchall()
+        rows = conn.execute("SELECT id, strong FROM collection_subgroup_surface WHERE deleted=0 AND collection_id=? AND term_id=? AND state!='excluded'",
+                            (cid, t[0] if t else -1)).fetchall()      # an excluded pair (#2656) is not a split of the surface
         if not rows:
             raise IndexError_(f"{s!r} is not in the index of collection {cname} (run Index to fill it, or the surface is not a member)")
         split = any(r[1] for r in rows)
@@ -215,6 +216,46 @@ def place(conn, run_id: str, collection: str, group: str | None, surfaces: list,
     return out
 
 
+def _whole_row(conn, collection: str, surface: str):
+    cid, cname = _collection(conn, collection)
+    s = (surface or "").strip().lower()
+    t = conn.execute("SELECT id FROM surface_term WHERE deleted=0 AND surface=?", (s,)).fetchone()
+    row = conn.execute("SELECT id, subgroup_id, state FROM collection_subgroup_surface WHERE deleted=0 AND collection_id=? AND term_id=? AND strong IS NULL",
+                       (cid, t[0] if t else -1)).fetchone()
+    if row is None:
+        raise IndexError_(f"{s!r} has no whole-surface row in the index of collection {cname}")
+    return cid, cname, s, t[0], row
+
+
+def exclude(conn, run_id: str, collection: str, surface: str, strong: str, reason: str) -> int:
+    """#2656 G2: exclude one pair of a surface and a code from the collection: the surface here is not the collection's word at all (the ESV future
+    auxiliary 'will' aligned to 'and'). A row for the surface and the code with state `excluded` and the reason; the surface's own row stays whole and
+    placed. layerreading.load gives the pair's occurrences no subgroup, so they are not read. Returns the row id."""
+    cid, cname, s, tid, whole = _whole_row(conn, collection, surface)
+    if not (reason or "").strip():
+        raise IndexError_("an exclusion gives its reason")
+    if strong not in _codes(conn, s):
+        raise IndexError_(f"{s!r} has no occurrence with Strong's code {strong!r}")
+    if conn.execute("SELECT 1 FROM collection_subgroup_surface WHERE deleted=0 AND collection_id=? AND term_id=? AND strong=?", (cid, tid, strong)).fetchone():
+        raise IndexError_(f"{s}|{strong} has a row of its own in the index of {cname} already")
+    cur = conn.execute("INSERT INTO collection_subgroup_surface (collection_id, term_id, strong, subgroup_id, state, reason, run_id, created_by) VALUES (?,?,?,NULL,'excluded',?,?,?)",
+                       (cid, tid, strong, reason.strip(), run_id, BY))
+    _event(conn, run_id, "collection_subgroup_surface", whole[0], "screen_exclude", "strong", None, f"{s}|{strong}", reason.strip())
+    return cur.lastrowid
+
+
+def screen_keep(conn, run_id: str, collection: str, surface: str, strong: str, reason: str) -> None:
+    """#2656 G2: a screened pair kept: the code carries a sense of the collection in its verses. An event on the surface's row, so the screen does not
+    list the pair again."""
+    _cid, _cname, s, _tid, whole = _whole_row(conn, collection, surface)
+    _event(conn, run_id, "collection_subgroup_surface", whole[0], "screen_keep", "strong", None, f"{s}|{strong}", (reason or "").strip())
+
+
+def review_mark(conn, run_id: str, gid: int, decision: str, reason: str) -> None:
+    """#2656 G3: the review of a subgroup recorded on it (GP-05): keep, split, screen, or `split from <subgroup>` on a subgroup a split made."""
+    _event(conn, run_id, "collection_subgroup", gid, "subgroup_review", "review", None, decision, (reason or "").strip())
+
+
 def retire_empty_groups(conn, run_id: str, cid: int, why: str) -> dict:
     """Retire (soft delete, with an event) each live subgroup of the collection that holds no live surface, as GroupRecord does after a grouping (#2645: a researcher's correction that
     moves every surface out of a subgroup left it live and empty, and the subgroup loop still named it). A subgroup with live ledger rows is kept and named, never retired under them."""
@@ -237,7 +278,8 @@ def check(conn, cfg) -> list[dict]:
     reach, cols, conflicts = members(conn, member_tiers(cfg))
     terms = {r[0]: r[1] for r in conn.execute("SELECT id, surface FROM surface_term")}
     expected = {(cid, tid) for tid, cid in reach.items()}
-    live = conn.execute("SELECT id, collection_id, term_id, strong, subgroup_id, state FROM collection_subgroup_surface WHERE deleted=0").fetchall()
+    every = conn.execute("SELECT id, collection_id, term_id, strong, subgroup_id, state FROM collection_subgroup_surface WHERE deleted=0").fetchall()
+    live = [r for r in every if r[5] != "excluded"]      # an excluded pair (#2656) sits beside its surface's whole row and is checked apart
     groups = {r[0]: r for r in conn.execute("SELECT id, collection_id, name, deleted FROM collection_subgroup")}
     have = {(r[1], r[2]) for r in live}
     out = []
@@ -266,6 +308,9 @@ def check(conn, cfg) -> list[dict]:
         elif r[5] != "placed" and r[4] is not None:
             bad.append([r[0], cols.get(r[1], r[1]), terms.get(r[2]), r[5], "a surface that is not placed has a subgroup"])
     add("placement-does-not-agree", "a placed row with no live subgroup of its own collection, or an unplaced or isolated row with a subgroup", ["row", "collection", "surface", "state", "problem"], bad)
+    whole = {(r[1], r[2]) for r in live if not r[3]}
+    add("excluded-pair-without-its-surface", "an excluded pair (#2656) with no live whole-surface row of its surface, or with a subgroup", ["row", "collection", "surface", "strong"],
+        [[r[0], cols.get(r[1], r[1]), terms.get(r[2]), r[3]] for r in every if r[5] == "excluded" and ((r[1], r[2]) not in whole or r[4] is not None or not r[3])])
     shared = []
     for lid, cid, tid, tier in conn.execute(f"SELECT id, collection_id, term_id, tier FROM collection_link WHERE deleted=0 AND shared=1 AND tier IN ({','.join('?' * len(member_tiers(cfg)))})", member_tiers(cfg)):
         n = sum(1 for r in conn.execute("SELECT 1 FROM collection_link WHERE deleted=0 AND term_id=? AND tier IN (%s)" % ','.join('?' * len(member_tiers(cfg))), [tid] + member_tiers(cfg)))
@@ -282,4 +327,5 @@ def counts(conn) -> dict:
     q = lambda s: conn.execute(s).fetchone()[0]  # noqa: E731
     return {"index rows": q("SELECT count(*) FROM collection_subgroup_surface WHERE deleted=0"), "unplaced": q("SELECT count(*) FROM collection_subgroup_surface WHERE deleted=0 AND state='unplaced'"),
             "placed": q("SELECT count(*) FROM collection_subgroup_surface WHERE deleted=0 AND state='placed'"), "isolated": q("SELECT count(*) FROM collection_subgroup_surface WHERE deleted=0 AND state='isolated'"),
+            "excluded pairs": q("SELECT count(*) FROM collection_subgroup_surface WHERE deleted=0 AND state='excluded'"),
             "subgroups": q("SELECT count(*) FROM collection_subgroup WHERE deleted=0")}

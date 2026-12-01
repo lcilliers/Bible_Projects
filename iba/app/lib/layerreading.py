@@ -176,7 +176,8 @@ def load(conn, cfg, name: str, pairs: bool = False, subgroup=None) -> dict:
     # (a signature); a change of the grouping discards it and the loop starts again.
     gid1 = next(iter(scope)) if scope and len(scope) == 1 else None
     path = _dataset_path(conn, cid, gid1) if gid1 else None
-    sig = hashlib.sha1(json.dumps([cid, gid1, sorted([r[1], r[2], r[3], r[4], r[5]] for r in index if r[4] == gid1)], default=str).encode()).hexdigest() if gid1 else None
+    sig = hashlib.sha1(json.dumps([cid, gid1, sorted(([r[1], r[2], r[3], r[4], r[5]] for r in index if r[4] == gid1 or (r[5] == "excluded" and only and r[2] in only)), key=str)],
+                                  default=str).encode()).hexdigest() if gid1 else None      # an excluded pair of its surfaces (#2656) is part of the subgroup's data
     blob = None
     if path is not None and path.exists():
         try:
@@ -501,6 +502,16 @@ def open_step(conn, cfg, run_id: str, name: str, step: str, dry: bool = False, s
         why = layerloop.order_gate(conn, cfg, name, subgroup)
         if why:
             raise LayerError(why)
+        if step in (s["steps"][0]["key"], s["steps"][1]["key"]) and not dry:      # #2656 (GP-05): a subgroup with a screen pair to judge, or over the review size, is reviewed before its S1 opens;
+            from . import subgroupreview as sr                                     # one whose S1 closed before the review existed is screened before its 1.1
+            _cid, _ = ci._collection(conn, name)
+            _g = conn.execute("SELECT id, name FROM collection_subgroup WHERE collection_id=? AND deleted=0 AND lower(name)=?", (_cid, subgroup.strip().lower())).fetchone()
+            _opened = _g and conn.execute("SELECT 1 FROM collection_layer_item WHERE collection_id=? AND subgroup_id=? AND step=? AND deleted=0 AND state!='retired' LIMIT 1",
+                                          (_cid, _g[0], step)).fetchone()
+            why = sr.needs_review(conn, cfg, name, _g[0], screen_only=step != s["steps"][0]["key"]) if _g and not _opened else None
+            if why:
+                raise LayerError(f"step {step} of the subgroup {_g[1]!r} cannot be opened: it is reviewed first ({why}); run Collection-Build.ps1 -Action ReadReview "
+                                 f"-Collection {name} -Subgroup {layerloop.psq(_g[1])}")
     if subgroup and not dry and step == s["steps"][0]["key"]:      # the first step of the loop pulls the dataset afresh
         try:
             _cid, _ = ci._collection(conn, name)

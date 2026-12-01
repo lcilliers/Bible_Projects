@@ -1,10 +1,10 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-11-30T17:07:07Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-12-01T05:15:29Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `64cfbf8f-c25a-4868-9620-1c84cfe5c1a3` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-11-30T16:44:29Z; window base commit `b50b035da6e67828e2f366510ac7926dc149670b`
-- compliance file: `Logs/compliance/COMPLIANCE-20261130-64cfbf8f.md`; session log: `Logs/SESSION-LOG-20261130-desire-desire-run.md`
-- **open findings: 0**; cleared by disposition: 2
+- session: `11f7c20b-1023-4f50-b9a4-2d108a91a1b7` (CLAUDE_CODE_SESSION_ID; mode developer); started 2026-11-30T15:19:57Z; window base commit `0972438e5340b9a0b0891c056a4d42e60f8d755a`
+- compliance file: `Logs/compliance/COMPLIANCE-20261130-11f7c20b.md`; session log: `Logs/SESSION-LOG-20261130-dev-copy-tests-and-hook.md`
+- **open findings: 0**; cleared by disposition: 18
 
 
 ## Contents
@@ -43,14 +43,45 @@ _no finding_
 <a id="sc3-researchers-words-recorded"></a>
 ## SC3 Researcher's words recorded
 
-- cleared `SC3:e409d716`: researcher message 2026-11-30T16:44 is in no escalation comment written this session: "Task (from the session that started this one):
-Background (from the session that started this one):
-Escalation #2645 is the run of the desire collection through" -- disposition: no record needed: the message is the brief from the session that started this one, not a researcher message; its instruction start-run 2645 continue is quoted verbatim on #2645 v30 and v32
+- cleared `SC3:643bccc5`: researcher message 2026-11-30T15:22 is too short to be matched; name where it is recorded: "Start with #2642" -- disposition: recorded in #2642 v4
+- cleared `SC3:9aab1678`: researcher message 2026-11-30T15:28 is too short to be matched; name where it is recorded: "2652 option a" -- disposition: recorded in #2652 v3
+- cleared `SC3:f9a9634b`: researcher message 2026-11-30T15:32 is too short to be matched; name where it is recorded: "Approve both" -- disposition: recorded in #2642 v7
+- cleared `SC3:2a9e0264`: researcher message 2026-11-30T15:32 is too short to be matched; name where it is recorded: "Start with #2651" -- disposition: recorded in #2651 v2
+- cleared `SC3:3e74b784`: researcher message 2026-11-30T15:37 is too short to be matched; name where it is recorded: "Start with #2649" -- disposition: recorded in #2649 v2
+- cleared `SC3:536a5e8d`: researcher message 2026-11-30T15:40 is too short to be matched; name where it is recorded: "Approve #2649" -- disposition: recorded in #2649 v4
+- cleared `SC3:a2542980`: researcher message 2026-11-30T15:41 is too short to be matched; name where it is recorded: "Start with #2653" -- disposition: recorded in #2653 v2
+- cleared `SC3:3ea1f76f`: researcher message 2026-11-30T15:43 is too short to be matched; name where it is recorded: "Approve #2653" -- disposition: recorded in #2653 v4
+- cleared `SC3:0ae2ff86`: researcher message 2026-11-30T15:44 is too short to be matched; name where it is recorded: "Run session close" -- disposition: no record needed: the instruction to run the close procedure itself, carried out by this close
+- cleared `SC3:de4baa9f`: researcher message 2026-11-30T16:41 is in no escalation comment written this session: "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summar" -- disposition: no record needed: the context summary of a continued conversation, written by the harness, not a message of the researcher
+- cleared `SC3:aad4443c`: researcher message 2026-11-30T17:38 is in no escalation comment written this session: "<task-notification>
+<task-id>b3sm3fh3m</task-id>
+<tool-use-id>toolu_01JxDiUiUCxgcFPTU52fBiob</tool-use-id>
+<output-file>C:\Users\lerouxc\AppData\Local\Temp\clau" -- disposition: no record needed: an automated background-task notification (the regression run of #2654), not a message of the researcher
+- cleared `SC3:ecb75127`: researcher message 2026-11-30T17:40 is in no escalation comment written this session: "<task-notification>
+<task-id>bwnv3lfy5</task-id>
+<tool-use-id>toolu_014eF1szQWxAcbomhvAuPB2t</tool-use-id>
+<output-file>C:\Users\lerouxc\AppData\Local\Temp\clau" -- disposition: no record needed: an automated background-task notification (the regression run of #2654), not a message of the researcher
+- cleared `SC3:0d2fe098`: researcher message 2026-11-30T18:44 is in no escalation comment written this session: "<task-notification>
+<task-id>beimml2fq</task-id>
+<tool-use-id>toolu_015t67JxLJnpMoczxRyFhFzY</tool-use-id>
+<output-file>C:\Users\lerouxc\AppData\Local\Temp\clau" -- disposition: no record needed: an automated background-task notification (the regression run of #2656), not a message of the researcher
+- cleared `SC3:e19984e2`: researcher message 2026-11-30T18:48 is in no escalation comment written this session: "<task-notification>
+<task-id>btl69h81i</task-id>
+<tool-use-id>toolu_01RkgwHButoycsnvHjWCG1Cx</tool-use-id>
+<output-file>C:\Users\lerouxc\AppData\Local\Temp\clau" -- disposition: no record needed: an automated background-task notification (the regression run of #2656), not a message of the researcher
+- cleared `SC3:899f81f6`: researcher message 2026-12-01T05:13 is too short to be matched; name where it is recorded: "Run session close" -- disposition: no record needed: the instruction to run the close procedure itself, carried out by this close
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
 
-_no finding_
+- cleared `SC4b:de4baa9f`: researcher message 2026-11-30T16:41 holds, defers or asks to check something; name its register item: "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summar" -- disposition: not held: the context summary of a continued conversation, written by the harness; the items it names are in the register (#2619, #2637, #2639, #2645)
+- cleared `SC4b:e735eafa`: researcher message 2026-11-30T18:29 holds, defers or asks to check something; name its register item: "I approve with this, but with the retention of the volume check in a sub group, and where the subgroup is still to large, that it can be split into packets.  th" -- disposition: not held: the researcher's approval of #2654 v8 and #2656 v8, carried out the same session (iba/app/BUILD.md sections 622 and 623)
 
 <a id="sc5-analysis-integrity"></a>
 ## SC5 Analysis integrity
@@ -87,8 +118,8 @@ _no finding_
 
 _no finding_
 
-_no finding_
+- cleared `SC16:Bash:_cat:e29939cc`: Bash: cat failed 2 times this session: /usr/bin/bash: -c: line 107: unexpected EOF while looking for matching `''; /usr/bin/bash: -c: line 93: unexpected EOF while looking for matching `'' -- disposition: fixed: each patch was rewritten as a script file in the session scratchpad and run, not passed inline; two Bash heredocs whose embedded Python held unbalanced quotes for the shell; each was rewritten as a script file and run (the patches applied, BUILD.md 621, 623); no tool fault
 
 _no finding_
 
-- cleared `SC18:desire`: the Cycle audit of desire since 2026-11-30T16:44:29Z is FAIL: 0 unstated refusal(s), 0 crash(es), 0 other file(s), 74 call(s) outside the package (2026-11-30T16:44:37 Skill: {"skill": "start-run", "args": "2645 continue"}; 2026-11-30T16:44:38 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-11-30T16:44:40 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
+_no finding_

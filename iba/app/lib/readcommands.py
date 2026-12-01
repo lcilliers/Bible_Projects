@@ -60,7 +60,7 @@ def _slug(s: str) -> str:
 
 
 # CheckAnswer (#2637 X3): the Record function of each read, by the `command` its answer names
-CHECKS = {"ReadWords": "record_words", "ReadSenses": "record_senses", "ReadEnrichment": "record_enrichment", "ReadStructure": "record_structure",
+CHECKS = {"ReadReview": "record_review", "ReadWords": "record_words", "ReadSenses": "record_senses", "ReadEnrichment": "record_enrichment", "ReadStructure": "record_structure",
           "ReadSweep": "record_sweep", "ReadEvidence": "record_evidence", "ReadElements": "record_elements", "ReadBehaviours": "record_behaviours"}
 
 _HEADS = ("the file is refused, nothing written; problems:", "the answer is refused whole, nothing written:")
@@ -122,6 +122,14 @@ def view(conn, pkg: dict) -> list[str]:
     ins = pkg.get("instruction") or {}
     head = f"# {pkg.get('command')} -- {pkg.get('collection')}" + (f" / {pkg['subgroup']}" if pkg.get("subgroup") else "") + f" -- step {pkg.get('step')}" \
         + (f" -- packet {pkg['packet']}" if pkg.get("packet") else "") + "\n\n"
+    part = pkg.get("part")
+    if isinstance(part, dict) and part.get("packets"):      # #2654 (B:139)
+        head += (f"**Part {part['k']} of {part['n']}** of this unit: its package is {part.get('unit_chars')} characters, over the limit of {part.get('limit')} "
+                 f"(cfg_setting layer.read_types package_max_chars), so it is served in {part['n']} parts, packets {', '.join(map(str, part['packets']))}. "
+                 f"Judge this part on its own and answer on its packet the elements it shows; nothing is carried from another part. Senses alike across "
+                 f"parts stay as they are: they are pulled together at the inner-being steps (3.1, 3.2; #2654 v8). A finding of 3.1 or 3.2 may rest on "
+                 f"what another part shows. CheckAnswer and the Record take any one of the packets and check and record the whole unit, once every part "
+                 f"is answered.\n\n")
     ref = pkg.get("rules")
     if ref:      # #2637 L3: the instruction is in the rules file of the read, read once; the packet carries only the pointer
         lines = [head, "## The rules of this read\n\n", f"Read once, before the first packet of this read in a session: {ref['file']} (rules version {ref['version']}). "
@@ -132,7 +140,7 @@ def view(conn, pkg: dict) -> list[str]:
     verses = {v["reference"]: v for v in pkg.get("verses") or [] if isinstance(v, dict) and v.get("reference")}
     placed = set()
     for k, v in pkg.items():
-        if k in ("instruction", "answer", "command", "collection", "subgroup", "step", "packet", "verses", "rules"):
+        if k in ("instruction", "answer", "command", "collection", "subgroup", "step", "packet", "verses", "rules", "part"):
             continue
         lines.append(f"\n## {k}\n\n")
         if isinstance(v, list):
@@ -272,6 +280,139 @@ def _write(conn, path: pathlib.Path, pkg: dict, run_id: str | None = None) -> in
     return pid
 
 
+# ══ #2654 (B:139): a package over its limit is served in parts ═══════════════════════════════════════════════════════════════════════
+def _reads_rules_file(conn) -> bool:
+    row = conn.execute("SELECT value FROM cfg_setting WHERE key='layer.run_output' AND inactive=0").fetchone()
+    return bool(row and json.loads(row[0]).get("rules_dir"))
+
+
+def data_chars(conn, pkg: dict) -> int:
+    """The size of a package as the reader reads it in its packet (#2654): every part of it but its instruction where the instruction is in
+    the rules file of the read, read once (cfg_setting layer.run_output rules_dir), and but the measure itself."""
+    drop = {"measured"} | ({"instruction"} if _reads_rules_file(conn) else set())
+    return len(json.dumps({k: v for k, v in pkg.items() if k not in drop}, ensure_ascii=False))
+
+
+def _scalars(node, out: set) -> set:
+    """Every value a part's items name (ids, references, codes; a 'word|code' gives the code too), so what follows them can be found."""
+    if isinstance(node, dict):
+        for v in node.values():
+            _scalars(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            _scalars(v, out)
+    elif isinstance(node, (int, str)) and not isinstance(node, bool):
+        out.add(str(node))
+        if isinstance(node, str) and "|" in node and " | " not in node:
+            out.add(node.rpartition("|")[2])
+    return out
+
+
+def _part(pkg: dict, spec: dict, chunk: list, named: dict) -> dict:
+    """One part of a package: the package with each divided list cut to the chunk's items, each following list (verses, occurrences) and each
+    following map (the meaning by code) cut to what the chunk's items name, and the answer form cut to the elements the part shows."""
+    divide = spec["divide"]
+    follow = [tuple(x) for x in spec.get("follow") or []]
+    part = {k: v for k, v in pkg.items() if k not in ("answer", "measured")}
+    for k in divide:
+        if isinstance(pkg.get(k), list):
+            part[k] = [el for kk, el in chunk if kk == k]
+    sc = _scalars([el for kk, el in chunk if kk in divide], set())
+    for fk, ff in follow:
+        if isinstance(pkg.get(fk), list):
+            sel = [el for el in pkg[fk] if str(el.get(ff)) in sc or any(el is x for kk, x in chunk if kk == fk)]
+            part[fk] = sel
+            sc = _scalars(sel, sc)
+    for dk in spec.get("follow_keys") or []:
+        if isinstance(pkg.get(dk), dict):
+            part[dk] = {k: v for k, v in pkg[dk].items() if k in sc}
+    ans = dict(pkg.get("answer") or {})
+    for key, m in named.items():      # an element of the form named by a field (an older observation, a sense to enrich) is answered on the part that shows it
+        if isinstance(ans.get(key), list):
+            ans[key] = [el for el in ans[key] if not isinstance(el, dict) or str(el.get(m)) in sc]
+    part["answer"] = ans
+    return part
+
+
+def split_package(conn, pkg: dict, spec: dict, limit: int) -> list[dict]:
+    """#2654 (B:139): the parts of a package over its limit. The researcher, 2026-11-30: "if it is > 100000 split it in two, if it is > 200000
+    split it in 3": n = ceil(size / limit) parts, the items of the divided lists taken in their order and never cut, each part about one n-th
+    of the whole; a part still over the limit (what follows its items) gives one part more. A single item over the limit with what it needs is
+    refused, named (PC-06)."""
+    from . import readanswer
+    import math
+    specs = readanswer.items_of(conn).get(pkg.get("command")) or {}
+    named = {sp["in"]: sp["match"] for sp in specs.values() if sp.get("match") and not sp.get("add") and "." not in sp["in"]}
+    items = [(k, el) for k in spec["divide"] if isinstance(pkg.get(k), list) for el in pkg[k]]
+    whole = _scalars([el for _, el in items], set())      # a following element no divided item names (a verse no observation covers) is divided itself
+    for fk, ff in [tuple(x) for x in spec.get("follow") or []]:
+        if isinstance(pkg.get(fk), list):
+            items += [(fk, el) for el in pkg[fk] if str(el.get(ff)) not in whole]
+            whole = _scalars([el for el in pkg[fk] if str(el.get(ff)) in whole], whole)
+    if len(items) < 2:
+        raise ReadError(f"the {pkg.get('command')} package of {pkg.get('subgroup') or pkg.get('collection')!r} is {data_chars(conn, pkg)} characters, more than {limit} "
+                        f"(cfg_setting layer.read_types package_max_chars), and holds one item that cannot be divided; nothing is written")
+    cost = [len(json.dumps(el, ensure_ascii=False)) + 2 for _, el in items]
+    n = max(2, math.ceil(data_chars(conn, pkg) / limit))
+    while n <= len(items):
+        target = sum(cost) / n
+        chunks, cur, size = [], [], 0
+        for it, c in zip(items, cost):
+            if cur and size + c > target and len(chunks) < n - 1:
+                chunks.append(cur)
+                cur, size = [], 0
+            cur.append(it)
+            size += c
+        chunks.append(cur)
+        parts = [_part(pkg, spec, ch, named) for ch in chunks]
+        over = [(i, data_chars(conn, x)) for i, x in enumerate(parts) if data_chars(conn, x) > limit]
+        if not over:
+            return parts
+        single = [i for i, _ in over if len(chunks[i]) == 1]
+        if single:
+            k, el = chunks[single[0]][0]
+            name = next((f"{f} {el[f]}" for f in ("observation", "sense", "reference", "name", "ledger_id") if isinstance(el, dict) and f in el), k)
+            raise ReadError(f"the {pkg.get('command')} package of {pkg.get('subgroup') or pkg.get('collection')!r} is served in parts, but one item ({k}: {name}) is "
+                            f"{dict(over)[single[0]]} characters with what it needs, more than {limit} (cfg_setting layer.read_types package_max_chars); it cannot "
+                            f"be divided; nothing is written")
+        n += 1
+    raise ReadError(f"the {pkg.get('command')} package of {pkg.get('subgroup') or pkg.get('collection')!r} could not be divided within {limit} characters "
+                    f"(cfg_setting layer.read_types package_max_chars); nothing is written")
+
+
+def _serve(conn, path: pathlib.Path, pkg: dict, rt: dict, run_id: str) -> list[int]:
+    """Write a package whole, or in parts where it is over its limit (#2654, B:139: never refused for size alone). Each part is its own
+    packet, view and answer form; the packets of the unit name each other, and CheckAnswer and the Record of any part take them together
+    (readanswer.assemble_unit). Returns the packet ids."""
+    limit = rt["package_max_chars"]
+    chars = data_chars(conn, pkg)
+    pkg.setdefault("measured", {})["package_chars"] = chars
+    if chars <= limit:
+        return [_write(conn, path, pkg, run_id)]
+    if not (rt.get("parts") or {}).get("divide"):
+        raise ReadError(f"the {pkg.get('command')} package of {pkg.get('subgroup') or pkg.get('collection')!r} is {chars} characters, more than {limit} "
+                        f"(cfg_setting layer.read_types package_max_chars), and its read names no parts to divide it by; nothing is written")
+    parts = split_package(conn, pkg, rt["parts"], limit)
+    n = len(parts)
+    ids = []
+    for k, part in enumerate(parts, 1):
+        part["part"] = {"k": k, "n": n, "unit_chars": chars, "limit": limit}
+        part["measured"] = {"package_chars": data_chars(conn, part), "unit_chars": chars, "seconds": (pkg.get("measured") or {}).get("seconds")}
+        ids.append(_write(conn, path.with_name(f"{path.stem}-part{k}of{n}{path.suffix}"), part, run_id))
+    for k, (pid, part) in enumerate(zip(ids, parts), 1):      # every part names every packet of the unit; its view is written again to say so
+        part["part"]["packets"] = ids
+        views = json.loads(conn.execute("SELECT views FROM read_packet WHERE id=?", (pid,)).fetchone()[0] or "[]")
+        for v in views:
+            pathlib.Path(v).unlink(missing_ok=True)
+        texts = view(conn, part)
+        base = path.with_name(f"{path.stem}-part{k}of{n}{path.suffix}")
+        paths = [base.with_suffix(".md") if len(texts) == 1 else base.with_name(f"{base.stem}-view-{i}.md") for i in range(1, len(texts) + 1)]
+        for pth, text in zip(paths, texts):
+            pth.write_text(text, encoding="utf-8")
+        conn.execute("UPDATE read_packet SET package=?, views=? WHERE id=?", (json.dumps(part, ensure_ascii=False), json.dumps([x.as_posix() for x in paths]), pid))
+    return ids
+
+
 def instruction(conn, rt: dict) -> dict:
     """The instruction of one read: its own steps from config, and the text of each rule it keeps, read now from cfg_method_rule, or from cfg_behaviour_rule for a
     rule named B:<id> (a behaviour rule a read depends on, such as B:72, the meaning of the routes of a party finding; #2576). A rule that is missing or inactive refuses."""
@@ -315,6 +456,25 @@ def _word_rows(conn, cid: int, gid: int, step: str, item: str) -> list:
 
 # ══ ReadWords / RecordWords: step S1, the words of one subgroup ═════════════════════════════════════════════════════════════════
 
+def _phrase(occs: list, surface: str, window: int) -> None:
+    """#2656 G4: the occurrences of one word whose verse has the same words around it (two on each side) sit together, in the order the first of each
+    phrase stands, and each after the first is marked `same_phrase_as` the first's reference, so one reading may hold them. Every verse is still shown.
+    `window` is the words on each side (cfg_setting group.screen phrase_window)."""
+    word = (surface or "").lower().split()[-1] if (surface or "").split() else ""
+    first, key_of = {}, []
+    for i, oc in enumerate(occs):
+        t = re.findall(r"[a-z\u2019']+", (oc.get("verse") or "").lower())
+        j = t.index(word) if word in t else -1
+        k = " ".join(t[max(0, j - window): j + window + 1]) if j >= 0 else None
+        key_of.append(k)
+        if k is not None and k in first:
+            oc["same_phrase_as"] = occs[first[k]]["reference"]
+        elif k is not None:
+            first[k] = i
+    rank = {i: (first.get(k, i) if k is not None else i, i) for i, k in enumerate(key_of)}
+    occs[:] = [oc for _, oc in sorted(enumerate(occs), key=lambda x: rank[x[0]])]
+
+
 def read_words(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathlib.Path) -> dict:
     """Write the package of the next words of the subgroup to read. Opens step S1 for the subgroup if it is not open (the order gate and the grouping gate apply)."""
     t0 = time.monotonic()
@@ -341,6 +501,10 @@ def read_words(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathli
     else:
         todo.sort(key=lambda r: (pulled.get(r[0]) or "", r[5]))
     L = lr.load(conn, cfg, name, pairs=False, subgroup=gname)
+    gs = conn.execute("SELECT value FROM cfg_setting WHERE key='group.screen' AND inactive=0").fetchone()
+    if gs is None:
+        raise ReadError("cfg_setting group.screen is missing: the phrase window of ReadWords is not configured (#2656)")
+    window = int(json.loads(gs[0])["phrase_window"])
     words, size, taken, shown_old = [], 0, [], {}
     layer = lr.step_def(s, step)["layer"]
     with sg.budget(conn, cfg, "ReadWords"):
@@ -362,6 +526,7 @@ def read_words(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathli
                 x = info.get(o["vl_id"]) or (None,) * 7
                 occs.append({"occurrence": o["vl_id"], "reference": o["reference"], "morph": x[1], "unit": x[2], "surface_kind": x[3], "negator": bool(x[4]),
                              "party_kind": x[5], "narrative": x[6], "verse": text_of.get(o["verse_id"]) or ""})
+            _phrase(occs, surface, window)
             older = lr.bv.older_on(conn, cfg, s, [o["vl_id"] for o in occ], layer)      # the older observations on these occurrences: seen in the reading (RW-09), answered with it (RW-13)
             pending = sorted(set(older) - lr.bv.settled(conn, cfg, older) - lr.bv.carried_later(conn, older, step))
             olds, elsewhere = [], []
@@ -561,12 +726,11 @@ def read_senses(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathl
     pkg["measured"] = {"package_chars": chars, "seconds": secs}
     if secs > lim["read_max_seconds"]:
         raise ReadError(f"ReadSenses for {gname!r} took {secs} s, more than {lim['read_max_seconds']} s (cfg_setting layer.read_types limits); nothing is written")
-    if chars > rt["package_max_chars"]:
-        raise ReadError(f"the senses package of {gname!r} is {chars} characters, more than {rt['package_max_chars']} (cfg_setting layer.read_types senses.package_max_chars); nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readsenses-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    pid = _write(conn, path, pkg, run_id)
-    return {"path": path, "packet": pid, "readings": len(d["readings"]), "occurrences": len(d["occ"]), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
+    pids = _serve(conn, path, pkg, rt, run_id)      # #2654 (B:139): whole, or in parts where it is over its limit
+    pid, chars = pids[0], pkg["measured"]["package_chars"]
+    return {"path": path, "packet": pid, "parts": len(pids), "readings": len(d["readings"]), "occurrences": len(d["occ"]), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
 
 
 def record_senses(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -662,12 +826,11 @@ def read_enrichment(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: p
     pkg["measured"] = {"package_chars": chars, "seconds": secs}
     if secs > lim["read_max_seconds"]:
         raise ReadError(f"ReadEnrichment for {gname!r} took {secs} s, more than {lim['read_max_seconds']} s (cfg_setting layer.read_types limits); nothing is written")
-    if chars > rt["package_max_chars"]:
-        raise ReadError(f"the enrichment package of {gname!r} is {chars} characters, more than {rt['package_max_chars']} (cfg_setting layer.read_types enrichment.package_max_chars); nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readenrichment-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    pid = _write(conn, path, pkg, run_id)
-    return {"path": path, "packet": pid, "senses": len(senses), "codes": len(d["codes"]), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
+    pids = _serve(conn, path, pkg, rt, run_id)      # #2654 (B:139): whole, or in parts where it is over its limit
+    pid, chars = pids[0], pkg["measured"]["package_chars"]
+    return {"path": path, "packet": pid, "parts": len(pids), "senses": len(senses), "codes": len(d["codes"]), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
 
 
 def record_enrichment(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -1415,7 +1578,7 @@ def _earlier_readings(conn, cfg, cid: int, gid: int, vls, stages: list) -> list:
 def read_elements(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathlib.Path) -> dict:
     """The package of step 3.1 of one subgroup (C1): the evidence observations of the subgroup to take up (by marker, the senses first; layerinner._sources), those it may rest on
     besides, the older inner-being observations on its occurrences to answer, its definition, the meaning by code, every verse of the subgroup with its text, the items a finding may
-    use with their kinds, and the answer. One package for the subgroup: a 3.1 row is recorded whole (every observation taken up is rested on or declared not used). Opens 3.1 for the
+    use with their kinds, and the answer. One package for the subgroup, in parts where it is over its limit (#2654, rule 139): a 3.1 row is recorded whole (every observation taken up is rested on or declared not used), from the parts together. Opens 3.1 for the
     subgroup if it is not open (2.1 closed with its gates, the order gate, the evidence gate of 3.1)."""
     from . import layerinner as li
     t0 = time.monotonic()
@@ -1488,12 +1651,11 @@ def read_elements(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pat
     pkg["measured"] = {"package_chars": chars, "seconds": secs}
     if secs > lim["read_max_seconds"]:
         raise ReadError(f"ReadElements for {gname!r} took {secs} s, more than {lim['read_max_seconds']} s; nothing is written")
-    if chars > rt["package_max_chars"]:
-        raise ReadError(f"the elements package of {gname!r} is {chars} characters, more than {rt['package_max_chars']} (cfg_setting layer.read_types elements.package_max_chars); nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readelements-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    pid = _write(conn, path, pkg, run_id)
-    return {"path": path, "packet": pid, "to_take_up": len(take), "older": len(older), "earlier": len(earlier), "verses": len(verses), "chars": chars, "seconds": secs, "opened": opened}
+    pids = _serve(conn, path, pkg, rt, run_id)      # #2654 (B:139): whole, or in parts where it is over its limit
+    pid, chars = pids[0], pkg["measured"]["package_chars"]
+    return {"path": path, "packet": pid, "parts": len(pids), "to_take_up": len(take), "older": len(older), "earlier": len(earlier), "verses": len(verses), "chars": chars, "seconds": secs, "opened": opened}
 
 
 def record_elements(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
@@ -1581,6 +1743,16 @@ def _take_up_lines(conn, cfg, ids, sub_names: dict) -> list:
     return sorted(out, key=lambda x: ((x["subgroups"] or ["~"])[0], x["observation"]))
 
 
+def _shared(conn, cfg, cname: str, take: list) -> list:
+    """#2656 G5: each code rendered under more than one subgroup of the collection, with its subgroups, their surfaces and counts, and the findings
+    to take up that rest on its occurrences: what the renderings differentiate is read together here, at 3.2, for the collective meaning."""
+    from . import subgroupreview as sr
+    try:
+        return sr.shared_for_behaviours(conn, cfg, cname, take)
+    except sr.ReviewError:
+        return []
+
+
 def read_behaviours(conn, cfg, run_id: str, name: str, out_dir: pathlib.Path) -> dict:
     """The package of step 3.2 of a collection (C2): the 3.1 findings of its current subgroups to take up (layerinner._sources; researcher 2026-11-26), each whole with its subgroups and occurrences, the subgroups with their definitions, the items a finding may use with their kinds, the node roles, the older
     observations still unsettled on its occurrences, and the answer. Opens 3.2 if it is not open (every subgroup through 3.1)."""
@@ -1630,6 +1802,7 @@ def read_behaviours(conn, cfg, run_id: str, name: str, out_dir: pathlib.Path) ->
            "instruction": instruction(conn, rt), "asks": idef["asks"], "uses": uses, "node_roles": lr.orec.node_role_groups(cfg), "allowed_values": lr.orec.allowed_values(cfg),
            "subgroups": [{"name": v["name"], "definition": v["definition"], "observations": by_sub.get(v["name"], [])} for v in subs.values()],
            "to_take_up": take, "older_unsettled": older,
+           "shared": _shared(conn, cfg, cname, take),
            "answer": {"command": "ReadBehaviours", "collection": cname, "ledger_id": row[0], "disposition": "observed | none", "reason": "",
                       "findings": [{"key": "b1", "kind": "", "text": "", "basis": "read | stated", "parts": {"item": "flag", "flag_type": "discovery", "grounds": ""},
                                     "rests_on": ["<ids of the observations this behaviour gathers>"], "role": "<the node role of the words they cover>", "roles": {}, "route": " | ".join(lr.orec.allowed_values(cfg)["route"]),
@@ -1645,12 +1818,11 @@ def read_behaviours(conn, cfg, run_id: str, name: str, out_dir: pathlib.Path) ->
     max_s = rt.get("read_max_seconds", lim["read_max_seconds"])
     if secs > max_s:
         raise ReadError(f"ReadBehaviours for {cname!r} took {secs} s, more than {max_s} s (cfg_setting layer.read_types); nothing is written")
-    if chars > rt["package_max_chars"]:
-        raise ReadError(f"the behaviours package of {cname!r} is {chars} characters, more than {rt['package_max_chars']} (cfg_setting layer.read_types behaviours.package_max_chars); nothing is written")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"readbehaviours-{_slug(cname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
-    pid = _write(conn, path, pkg, run_id)
-    out = {"path": path, "packet": pid, "to_take_up": len(take), "subgroups": len(subs), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
+    pids = _serve(conn, path, pkg, rt, run_id)      # #2654 (B:139): whole, or in parts where it is over its limit
+    pid, chars = pids[0], pkg["measured"]["package_chars"]
+    out = {"path": path, "packet": pid, "parts": len(pids), "to_take_up": len(take), "subgroups": len(subs), "older": len(older), "chars": chars, "seconds": secs, "opened": opened}
     if swept:
         out["swept"] = f"{swept['rows']} row(s) of deleted subgroups retired, {swept['observations']} observation(s) removed"
     return out
@@ -1680,3 +1852,174 @@ def record_behaviours(conn, cfg, run_id: str, data: dict, keep: bool, collect: b
     _check_written(conn, cfg, run_id, cname, None, prechecked=True)
     r2 = _behaviours_row(conn, cid)
     return {**out, "validated": bool(r2[9]), "reason": (r2[8] or "")[:300] if not r2[9] else "", "next": next_after_behaviours(cname)}
+
+
+# ══ ReadReview / RecordReview: the review of a subgroup before its S1 (#2656, GP-05) ═══════════════════════════════════════════════════
+def next_after_review(name: str) -> str:
+    return f".\\iba\\app\\ps\\Collection-Build.ps1 -Action LayerNext -Collection {name}"
+
+
+def read_review(conn, cfg, run_id: str, name: str, subgroup: str, out_dir: pathlib.Path) -> dict:
+    """The package of the review of one subgroup before its S1 (#2656 G2, G3; method rule GP-05): its size and makeup (each surface and code with its
+    count, short gloss, rendering share and the other subgroups that hold it), the screen pairs to keep or exclude, each with up to three of its
+    verses, and, for a subgroup over cfg_setting group.review whose loop has not started, the decision to keep it or split it along its own
+    differences into new subgroups. A subgroup needing no review is answered with ReadNext."""
+    import collections
+    from . import subgroupreview as sr
+    t0 = time.monotonic()
+    st = settings(cfg)
+    rt = st["review"]
+    cid, gid, gname = _subgroup(conn, name, subgroup)
+    done = sr.reviewed(conn, gid)
+    if done:
+        raise ReadNext(f"the subgroup {gname!r} is reviewed ({done['decision']}); next: " + next_after_review(name))
+    mk = sr.makeup(conn, cfg, name)
+    why = sr.needs_review(conn, cfg, name, gid, mk)
+    if not why:
+        raise ReadNext(f"the subgroup {gname!r} needs no review (no screen pair, within cfg_setting group.review); next: " + next_after_review(name))
+    g, L = mk["groups"][gid], mk["L"]
+    started = conn.execute("SELECT 1 FROM collection_layer_item WHERE collection_id=? AND subgroup_id=? AND deleted=0 AND state!='retired' LIMIT 1",
+                           (cid, gid)).fetchone() is not None
+    big = sr.large(mk, gid)
+    occ = [o for o in L["d"]["occurrences"] if o.get("group") == gid]
+    by_surface = collections.defaultdict(collections.Counter)
+    for o in occ:
+        by_surface[o["surface"]][o["strong"] or "-"] += 1
+    pairs = mk["pairs"].get(gid, [])
+    pkg = {"command": "ReadReview", "collection": L["name"], "subgroup": gname, "step": "review",
+           "made": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "unit": {"occurrences": g["occurrences"], "verses": g["verses"], "codes": g["codes"], "excluded_before": g["excluded"], "screen_pairs": len(pairs),
+                    "over_the_review_size": big, "loop_started": started, "why_reviewed": why},
+           "instruction": instruction(conn, rt), "review_size": mk["settings"][sr.REVIEW], "screen_cut": mk["settings"][sr.SCREEN]["share_cut"],
+           "surfaces": [{"surface": s, "occurrences": sum(c.values()), "codes": ", ".join(f"{k} ({n})" for k, n in c.most_common())}
+                        for s, c in sorted(by_surface.items(), key=lambda kv: -sum(kv[1].values()))],
+           "codes": [{"code": c, "gloss": mk["codes"][c]["gloss"], "occurrences": mk["under"][c][gid], "rendering_share": mk["codes"][c]["share"],
+                      "also_under": {mk["groups"][o]["name"]: n for o, n in mk["under"][c].items() if o != gid}}
+                     for c in sorted((c for c in mk["under"] if gid in mk["under"][c]), key=lambda c: -mk["under"][c][gid])],
+           "screen": pairs,
+           "answer": {"command": "ReadReview", "collection": L["name"], "subgroup": gname,
+                      "screen": [{"pair": p["pair"], "answer": "keep | exclude", "reason": ""} for p in pairs]}}
+    if big and not started:
+        pkg["answer"].update({"decision": "keep | split", "reason": "", "splits": [{"name": "", "definition": "", "surfaces": []}]})
+    secs = round(time.monotonic() - t0, 2)
+    pkg["measured"] = {"package_chars": data_chars(conn, pkg), "seconds": secs}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"readreview-{_slug(L['name'])}-{_slug(gname)}-{datetime.datetime.now().strftime('%Y%m%dt%H%M%S')}.json"
+    pids = _serve(conn, path, pkg, rt, run_id)
+    return {"path": path, "packet": pids[0], "parts": len(pids), "screen_pairs": len(pairs), "over_the_review_size": big, "loop_started": started,
+            "chars": pkg["measured"]["package_chars"], "seconds": secs}
+
+
+def record_review(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False) -> dict:
+    """Check a filled ReadReview answer whole and write it (#2656, GP-05): each screen pair kept or excluded with its reason (collectionindex.exclude,
+    screen_keep); a subgroup over the review size kept with its reason, or split into NEW subgroups along its own differences (make_group, place;
+    an existing subgroup is refused: a review never moves a surface into one and never joins); the decision marked on the subgroup. Where the
+    subgroup's loop has started, the S1 rows of the excluded words are retired with their observations (layerreading.open_step)."""
+    from . import subgroupreview as sr
+    keep = keep and not collect
+    if data.get("command") != "ReadReview":
+        raise ReadError("this is not a ReadReview answer (its `command` must be ReadReview; fill the `answer` part of the package)")
+    name, sub = str(data.get("collection") or ""), str(data.get("subgroup") or "")
+    cid, gid, gname = _subgroup(conn, name, sub)
+    lay = json.loads(conn.execute("SELECT value FROM cfg_setting WHERE key='layer.reading'").fetchone()[0])
+    minr, mint = lay["min_reason_chars"], lay["min_text_chars"]
+    mk = sr.makeup(conn, cfg, name)
+    pairs = {p["pair"] for p in mk["pairs"].get(gid, [])}
+    errors, answered = [], {}
+    if sr.reviewed(conn, gid):
+        errors.append(f"the subgroup {gname!r} is reviewed already: run LayerNext")
+    for i, x in enumerate(data.get("screen") or [], 1):
+        p, a, why = str(x.get("pair") or ""), str(x.get("answer") or "").strip(), str(x.get("reason") or "").strip()
+        if p not in pairs:
+            errors.append(f"screen {i}: {p!r} is not a screen pair of the subgroup {gname!r} this packet offered")
+            continue
+        if a not in ("keep", "exclude"):
+            errors.append(f"screen {p}: the answer is keep or exclude, not {a!r}")
+            continue
+        if len(why) < minr:
+            errors.append(f"screen {p}: the reason says in words why ({minr} characters or more)")
+        answered[p] = (a, why)
+    left = sorted(pairs - set(answered))
+    if left:
+        errors.append(f"{len(left)} screen pair(s) not answered: {', '.join(left[:10])}{' ...' if len(left) > 10 else ''}")
+    big = sr.large(mk, gid)
+    started = conn.execute("SELECT 1 FROM collection_layer_item WHERE collection_id=? AND subgroup_id=? AND deleted=0 AND state!='retired' LIMIT 1",
+                           (cid, gid)).fetchone() is not None
+    dec, dwhy = str(data.get("decision") or "").strip(), str(data.get("reason") or "").strip()
+    if " | " in dec:
+        dec = ""
+    splits = [s for s in data.get("splits") or [] if isinstance(s, dict) and str(s.get("name") or "").strip()]
+    if big and not started:
+        if dec not in ("keep", "split"):
+            errors.append(f"the subgroup {gname!r} is over the review size (cfg_setting group.review): the decision is keep or split, not {dec!r} (GP-05)")
+        elif len(dwhy) < minr:
+            errors.append(f"the decision {dec}: its reason says in words why ({minr} characters or more)")
+    if splits or dec == "split":
+        mine = {r[2] for r in mk["L"]["index"] if r[4] == gid and r[5] == "placed"}
+        existing = {r[0].lower() for r in conn.execute("SELECT name FROM collection_subgroup WHERE collection_id=? AND deleted=0", (cid,))}
+        if started:
+            errors.append(f"the loop of {gname!r} has started: a subgroup is split only before its S1 opens (GP-05)")
+        elif not big:
+            errors.append(f"a split is the review of a subgroup over the review size; {gname!r} is within it (cfg_setting group.review)")
+        elif dec != "split":
+            errors.append("splits are given only with the decision split")
+        elif not splits:
+            errors.append("the decision split names at least one new subgroup in `splits`, each with its name, definition and surfaces")
+        seen, names = set(), set()
+        for s in splits:
+            n = str(s.get("name")).strip()
+            if n.lower() in existing:
+                errors.append(f"split {n!r}: an existing subgroup of the collection; a review never moves a surface into an existing subgroup and never joins (GP-05)")
+            if n.lower() in names:
+                errors.append(f"split {n!r}: named twice")
+            names.add(n.lower())
+            if len(str(s.get("definition") or "").strip()) < mint:
+                errors.append(f"split {n!r}: its definition (the meaning its surfaces share) is missing or under {mint} characters")
+            surfs = [str(x).strip().lower() for x in s.get("surfaces") or [] if str(x).strip()]
+            if not surfs:
+                errors.append(f"split {n!r}: names no surface")
+            for x in surfs:
+                if x not in mine:
+                    errors.append(f"split {n!r}: {x!r} is not a surface of the subgroup {gname!r}")
+                elif x in seen:
+                    errors.append(f"split {n!r}: {x!r} is placed twice")
+                seen.add(x)
+
+    def write():
+        conn.execute("SAVEPOINT review")
+        lr.ci._MEMO = lr.ci.memo_codes(conn, [p.rsplit("|", 1)[0] for p in answered])      # one scan for the codes of every surface answered
+        try:
+            n_ex = n_keep = 0
+            for p, (a, why) in answered.items():
+                surface, code = p.rsplit("|", 1)
+                if a == "exclude":
+                    lr.ci.exclude(conn, run_id, name, surface, code, why)
+                    n_ex += 1
+                else:
+                    lr.ci.screen_keep(conn, run_id, name, surface, code, why)
+                    n_keep += 1
+            made = []
+            if dec == "split" and splits:
+                for s in splits:
+                    n = str(s.get("name")).strip()
+                    made.append(lr.ci.make_group(conn, run_id, name, n, f"{str(s.get('definition')).strip()} [split from {gname} by its review, run {run_id}]")["id"])
+                    lr.ci.place(conn, run_id, name, n, [str(x).strip().lower() for x in s.get("surfaces")], None,
+                                f"split from {gname} along its own differences by its review (GP-05): {dwhy}")
+                lr.ci.retire_empty_groups(conn, run_id, cid, f"the review of {gname}")
+            lr.ci.review_mark(conn, run_id, gid, dec or "screen", dwhy or f"screen: {n_ex} excluded, {n_keep} kept")
+            for ng in made:
+                lr.ci.review_mark(conn, run_id, ng, f"split from {gname}", dwhy)
+            if started and n_ex:      # the S1 rows of the excluded words are retired with their observations (the data no longer demands them)
+                lr.open_step(conn, cfg, run_id, name, lr.settings(cfg)["steps"][0]["key"], subgroup=gname)
+            if not keep:
+                conn.execute("ROLLBACK TO review")
+            conn.execute("RELEASE review")
+            return {"excluded": n_ex, "kept": n_keep, "split_into": len(made)}
+        except Exception:
+            conn.execute("ROLLBACK TO review")
+            conn.execute("RELEASE review")
+            raise
+        finally:
+            lr.ci._MEMO = None
+    r = _faults(errors, collect, write if (answered or dec) else None) or {"excluded": 0, "kept": 0, "split_into": 0}
+    return {**r, "preview": not keep, "next": next_after_review(name)}

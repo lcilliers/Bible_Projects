@@ -131,6 +131,16 @@ def next_action(conn, cfg, name: str) -> dict:
         return out
     step = next(s for s in LOOP_STEPS if cur["steps"][s] != "closed")
     stt = cur["steps"][step]
+    if step in LOOP_STEPS[:2] and stt == "none":      # #2656 (GP-05): the review of the subgroup before its S1 opens (before its 1.1, the screen alone, where S1 closed first)
+        from . import subgroupreview as sr
+        why = sr.needs_review(conn, cfg, coll, cur["id"], screen_only=step != LOOP_STEPS[0])
+        if why:
+            out.update({"subgroup": cur["name"], "step": "review", "state": "open", "what": (f"the review of the subgroup before its S1 opens: {why}" if step == LOOP_STEPS[0]
+                                 else f"the screen of the subgroup before its {step} opens (its S1 closed before the review existed; it is not split): {why}"),
+                        "commands": [f"{ps} -Action ReadReview -Collection {coll} -Subgroup {psq(cur['name'])}   (writes the review package; answer each screen pair and, "
+                                     f"over the size, the decision; then RecordReview -Packet <the packet>)"],
+                        "others_waiting": [g["name"] for g in p["subgroups"] if not g["complete"] and g["id"] != cur["id"]]})
+            return out
     cmds = _read_commands(conn, cfg, p["cid"], cur["id"], step, stt, ps, coll, cur["name"]) or _commands(ps, coll, step, cur["name"], stt)
     out.update({"subgroup": cur["name"], "step": step, "state": stt, "what": WHAT[step], "commands": cmds})
     behind = [g["name"] for g in p["subgroups"] if not g["complete"] and g["id"] != cur["id"]]

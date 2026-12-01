@@ -141,6 +141,23 @@ def record(cfg, step, fn, pid):
     return c, o
 
 
+def review_if_asked(cfg, coll, gname, r):
+    """#2656 (GP-05): the review of a subgroup before its S1 (or, its S1 closed earlier, before its 1.1), through ReadReview, Answer and
+    RecordReview, where it is asked: every screen pair kept, and over the review size the subgroup kept whole. Nothing where none is asked."""
+    o = h.read_review(ctx(cfg, "collection.read_review", Collection=coll, Subgroup=gname))
+    p = packet_of(cfg, o)
+    if p is None:
+        return None
+    pkg = p["package"]
+    for x in pkg.get("screen", []):
+        r.stage(p["id"], "screen", [f"pair={x['pair']}", "answer=keep", "reason=" + r.text(f"the pair {x['pair']} is kept, its code read as the collection's word")])
+    if "decision" in pkg.get("answer", {}):
+        r.stage(p["id"], "decision", ["decision=keep", "reason=" + r.text("the subgroup is kept whole as one meaning")])
+    c, o = record(cfg, "collection.record_review", "record_review", p["id"])
+    case(f"V1 the review of {gname!r} is answered and recorded where it is asked (#2656)", c.condition == "ok" and o.condition == "ok", (c.message, o.message))
+    return o
+
+
 def main(db, coll="taste"):
     if pathlib.Path(db).resolve() == LIVE.resolve():
         sys.exit("refused: runs on a copy only")
@@ -198,6 +215,9 @@ def main(db, coll="taste"):
     na = conn.execute("SELECT count(*) FROM read_answer WHERE packet_id=? AND state='recorded'", (p["id"],)).fetchone()[0]
     case("G11 the packet and its items are recorded; the view moved to archive/", st == "recorded" and na == len(pkg["rows"]) + 1
          and all("/archive/" in v for v in readanswer.packet(conn, p["id"])["views"]), (st, na))
+
+    # ── the review of the subgroup before its S1, where it is asked (#2656, GP-05) ───────────────────────────────
+    review_if_asked(cfg, coll, gname, r)
 
     # ── S1 the words ───────────────────────────────────────────────────────────────────────────────────────
     for _ in range(20):

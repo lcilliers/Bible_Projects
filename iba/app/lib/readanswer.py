@@ -48,15 +48,28 @@ def _limits(conn) -> dict:
 
 # ══ the packet ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 def _scope(pkg: dict) -> str:
-    """What a packet covers within its unit: a structure batch by its item, every other read by its command alone."""
+    """What a packet covers within its unit: a structure batch by its item, a part of a unit served in parts by its place (#2654), every other
+    read by its command alone."""
+    part = pkg.get("part")
+    if isinstance(part, dict) and part.get("k"):
+        return f"part {part['k']} of {part['n']}"
     return str(pkg.get("item") or (pkg.get("batch") or {}).get("item") or "")
+
+
+def _is_whole_or_part(scope: str) -> bool:
+    return scope == "" or scope.startswith("part ")
 
 
 def record_packet(conn, pkg: dict, views: list, run_id: str) -> int:
     """Keep a package served by a read: supersede the open packet of the same command and unit, insert this one. Returns its id."""
     cmd, coll, sub, scope = pkg.get("command"), pkg.get("collection"), pkg.get("subgroup"), _scope(pkg)
-    conn.execute("UPDATE read_packet SET state='superseded' WHERE state='open' AND command=? AND collection=? AND coalesce(subgroup,'')=coalesce(?,'') AND scope=?",
-                 (cmd, coll, sub, scope))
+    if _is_whole_or_part(scope):
+        if (pkg.get("part") or {}).get("k", 1) == 1:      # #2654: a new read of a unit supersedes its open packet, whole or in parts
+            conn.execute("UPDATE read_packet SET state='superseded' WHERE state='open' AND command=? AND collection=? AND coalesce(subgroup,'')=coalesce(?,'') "
+                         "AND (scope='' OR scope LIKE 'part %')", (cmd, coll, sub))
+    else:
+        conn.execute("UPDATE read_packet SET state='superseded' WHERE state='open' AND command=? AND collection=? AND coalesce(subgroup,'')=coalesce(?,'') AND scope=?",
+                     (cmd, coll, sub, scope))
     cur = conn.execute("INSERT INTO read_packet (command, collection, subgroup, scope, package, views, state, run_id) VALUES (?,?,?,?,?,?, 'open', ?)",
                        (cmd, coll, sub, scope, json.dumps(pkg, ensure_ascii=False), json.dumps([pathlib.Path(v).as_posix() for v in views]), run_id))
     return cur.lastrowid
@@ -77,6 +90,25 @@ def open_packet(conn, pid) -> dict:
     p = packet(conn, pid)
     if p["state"] != "open":
         raise AnswerError(f"packet {p['id']} is {p['state']}: answer the packet the latest read printed")
+    return p
+
+
+def unit_packets(conn, p: dict) -> list[int]:
+    """#2654 (B:139): the packets of the unit a packet belongs to, in order: every part of a unit served in parts, or the packet alone."""
+    part = (p.get("package") or {}).get("part")
+    if isinstance(part, dict) and part.get("packets"):
+        return [int(x) for x in part["packets"]]
+    return [p["id"]]
+
+
+def open_unit(conn, pid) -> dict:
+    """The packet, refused unless it and every other part of its unit are open."""
+    p = open_packet(conn, pid)
+    for q in unit_packets(conn, p):
+        if q != p["id"]:
+            r = conn.execute("SELECT state FROM read_packet WHERE id=?", (q,)).fetchone()
+            if r is None or r[0] != "open":
+                raise AnswerError(f"packet {q}, another part of the unit of packet {p['id']}, is {r[0] if r else 'missing'}: answer the parts the latest read printed")
     return p
 
 
@@ -283,9 +315,10 @@ def _norm(t) -> str:
 
 
 def repeats(conn, pid: int, lim: dict) -> list[str]:
-    """F5 (B:127): the free texts of a packet's staged items that stand more than `max_repeated_text` times, word for word."""
+    """F5 (B:127): the free texts of a packet's staged items (every part of its unit, #2654) that stand more than `max_repeated_text` times, word for word."""
     seen: dict = {}
-    for aid, text, reason in conn.execute("SELECT id, text, reason FROM read_answer WHERE packet_id=? AND state='staged'", (pid,)):
+    unit = unit_packets(conn, packet(conn, pid))
+    for aid, text, reason in conn.execute(f"SELECT id, text, reason FROM read_answer WHERE packet_id IN ({','.join('?' * len(unit))}) AND state='staged'", unit):
         for t in {_norm(text), _norm(reason)}:
             if len(t) >= lim["reason"]:
                 seen.setdefault(t, []).append(aid)
@@ -331,6 +364,15 @@ def stage(conn, run_id: str, pid, item: str, parent, sets: list[str], replace=No
             problems.append(f"the same words as answer(s) {', '.join(map(str, holders))}: {t[:80]!r} (each item is read and said in its own words)")
     if problems:
         raise AnswerError("the item is refused, nothing written:\n  " + "\n  ".join(problems))
+    unit = unit_packets(conn, p)
+    ref = spec.get("refers")      # #2654: an item naming an item staged on a part of the unit (a sense continued from an earlier part)
+    if ref:
+        rid = fields.get(ref["field"])
+        hit = conn.execute(f"SELECT packet_id FROM read_answer WHERE id=? AND item=? AND state='staged' AND packet_id IN ({','.join('?' * len(unit))})",
+                           [rid if isinstance(rid, int) else -1, ref["item"]] + unit).fetchone()
+        if hit is None:
+            raise AnswerError(f"the item is refused, nothing written:\n  {ref['field']} {rid!r} is not a staged {ref['item']} of this unit "
+                              f"(packets {', '.join(map(str, unit))}): give the answer id AnswerList prints for it")
     if replace is not None:
         old = conn.execute("SELECT id, packet_id, item, parent, state FROM read_answer WHERE id=?", (int(replace),)).fetchone()
         if old is None or old[1] != p["id"] or old[4] != "staged":
@@ -338,10 +380,13 @@ def stage(conn, run_id: str, pid, item: str, parent, sets: list[str], replace=No
         if old[2] != item or str(old[3] or "") != str(parent or ""):
             raise AnswerError(f"answer {replace} is item {old[2]} under {old[3]!r}: a replacement is the same item under the same parent")
     elif key_field or spec["in"] == ".":
-        for aid, f in conn.execute("SELECT id, fields FROM read_answer WHERE packet_id=? AND item=? AND coalesce(parent,'')=? AND state='staged'",
-                                   (p["id"], item, str(parent or ""))):
+        for aid, q, f in conn.execute(f"SELECT id, packet_id, fields FROM read_answer WHERE packet_id IN ({','.join('?' * len(unit))}) AND item=? "
+                                      "AND coalesce(parent,'')=? AND state='staged'", unit + [item, str(parent or "")]):
             if spec["in"] == "." or str(json.loads(f).get(key_field)) == str(fields.get(key_field)):
-                raise AnswerError(f"this is answered already (answer {aid}): give -AnswerId {aid} to replace it")
+                if q == p["id"]:
+                    raise AnswerError(f"this is answered already (answer {aid}): give -AnswerId {aid} to replace it")
+                raise AnswerError(f"this is answered already (answer {aid} on packet {q}, another part of this unit): replace it there, "
+                                  f"-Packet {q} -AnswerId {aid}")
     cur = conn.execute("INSERT INTO read_answer (packet_id, item, parent, seq, fields, text, reason, observation, basis, grounds, kind, action, verdict, nature, occurrences, "
                        "state, run_id) VALUES (?,?,?, (SELECT coalesce(max(seq),0)+1 FROM read_answer WHERE packet_id=?), ?,?,?,?,?,?,?,?,?,?,?, 'staged', ?)",
                        (p["id"], item, str(parent) if parent not in (None, "") else None, p["id"], json.dumps(fields, ensure_ascii=False), vals["text"], vals["reason"],
@@ -474,6 +519,75 @@ def assemble(conn, pid) -> tuple[dict, dict]:
     return answer, p
 
 
+def _merge_into(out: dict, a: dict, specs: dict) -> None:
+    """#2654: join the answer of one part into the answer of the unit. A list the form names by a field (an older observation, a sense to
+    enrich) keeps one element per name, an answered one before one still as the form wrote it; a free list (senses, findings) takes every item;
+    a map takes every entry; a top-level value is taken where the unit has none yet."""
+    named = {sp["in"]: sp["match"] for sp in specs.values() if sp.get("match") and not sp.get("add") and "." not in sp["in"]}
+    for k, v in a.items():
+        if k not in out:
+            out[k] = copy.deepcopy(v)
+            continue
+        o = out[k]
+        if isinstance(v, list) and isinstance(o, list):
+            m = named.get(k)
+            if not m:
+                o.extend(copy.deepcopy(v))
+                continue
+            for el in v:
+                i = next((j for j, x in enumerate(o) if isinstance(x, dict) and isinstance(el, dict) and str(x.get(m)) == str(el.get(m))), None)
+                if i is None:
+                    o.append(copy.deepcopy(el))
+                elif _placeholder(o[i]) and not _placeholder(el):
+                    o[i] = copy.deepcopy(el)
+        elif isinstance(v, dict) and isinstance(o, dict):
+            o.update(copy.deepcopy(v))
+        elif not _fixed(o) and _fixed(v):
+            out[k] = v
+
+
+def assemble_unit(conn, pid) -> tuple[dict, dict]:
+    """(the answer of the whole unit, the packet): for a packet that is one part of a unit served in parts (#2654, B:139), the answers of
+    every part joined into one, with each continuation (an item that `refers` to an item staged on a part) added to the item it names; for
+    any other packet, assemble() alone. The Record and CheckAnswer of any part take the unit whole."""
+    p = packet(conn, pid)
+    unit = unit_packets(conn, p)
+    specs = items_of(conn).get(p["command"]) or {}
+    if len(unit) == 1 and not any(sp.get("refers") for sp in specs.values()):
+        return assemble(conn, pid)
+    free = [(item, sp["in"]) for item, sp in specs.items() if not sp.get("match") and not sp.get("refers") and not sp.get("dict") and sp["in"] not in (".",) and "." not in sp["in"]]
+    out, order = None, []
+    for q in unit:
+        a, _ = assemble(conn, q)
+        for item, key in free:      # the staged items of a free list, in the order assemble() places them, so a continuation finds its item
+            mine = [(key, r[0]) for r in conn.execute("SELECT id FROM read_answer WHERE packet_id=? AND item=? AND state='staged' ORDER BY id", (q, item))]
+            if not mine and isinstance(a.get(key), list):
+                a[key] = []      # a part with no item of a free list adds nothing to it: the form's pattern element is not an answer
+            order += mine
+        if out is None:
+            out = copy.deepcopy(a)
+        else:
+            _merge_into(out, a, specs)
+    for item, sp in specs.items():
+        ref = sp.get("refers")
+        if not ref:
+            continue
+        out.pop(sp["in"], None)
+        target = specs[ref["item"]]["in"]
+        pos = [aid for key, aid in order if key == target]
+        for fid, f in conn.execute(f"SELECT id, fields FROM read_answer WHERE item=? AND state='staged' AND packet_id IN ({','.join('?' * len(unit))}) ORDER BY id",
+                                   [item] + unit):
+            fields = json.loads(f)
+            rid = fields.get(ref["field"])
+            if rid not in pos or pos.index(rid) >= len(out.get(target) or []):
+                raise AnswerError(f"answer {fid} continues {ref['item']} {rid}, which is not a staged {ref['item']} of this unit")
+            el = out[target][pos.index(rid)]
+            for k, v in fields.items():
+                if k != ref["field"] and isinstance(v, list):
+                    el[k] = list(el.get(k) or []) + v
+    return out, p
+
+
 def _strip(node) -> None:
     if isinstance(node, dict):
         for k in [k for k in node if str(k).startswith(("__tmpl__", "_confirmed"))]:
@@ -496,6 +610,12 @@ def listing(conn, pid) -> list[str]:
     specs = items_of(conn).get(p["command"]) or {}
     answer = p["package"].get("answer") or {}
     rows = conn.execute("SELECT id, item, parent, fields, state FROM read_answer WHERE packet_id=? ORDER BY seq, id", (p["id"],)).fetchall()
+    unit = unit_packets(conn, p)
+    others = []
+    if len(unit) > 1:      # #2654: a part names the other parts of its unit and what each holds staged
+        for q in unit:
+            n = conn.execute("SELECT count(*) FROM read_answer WHERE packet_id=? AND state IN ('staged','recorded')", (q,)).fetchone()[0]
+            others.append(f"  part {unit.index(q) + 1} of {len(unit)}: packet {q}, {n} item(s) staged" + (" (this packet)" if q == p["id"] else ""))
     staged = [(r[0], r[1], r[2], json.loads(r[3])) for r in rows if r[4] in ("staged", "recorded")]
     out = [f"packet {p['id']} -- {p['command']} {p['collection']}" + (f" / {p['subgroup']}" if p["subgroup"] else "") + (f" ({p['scope']})" if p["scope"] else "")
            + f" -- {p['state']}; {len(staged)} item(s) staged, {len(rows) - len(staged)} replaced or withdrawn"]
@@ -518,24 +638,29 @@ def listing(conn, pid) -> list[str]:
             elif not spec.get("optional") and not any(r[1] == item and str(r[2] or "") == str(par or "") for r in staged):
                 missing.append(f"  {item}" + (f" under {par}" if par is not None else "") + ": none staged")
     out.append(f"still unanswered: {len(missing)}")
+    if others:
+        out += ["the unit is served in parts; CheckAnswer and the Record of any part take every part together:"] + others
     return out + missing
 
 
 def done(conn, pid, run_id: str) -> list[str]:
     """After the Record of a packet: the packet and its staged items recorded; its view moved to the archive folder beside it."""
-    p = packet(conn, pid)
-    conn.execute("UPDATE read_packet SET state='recorded', recorded_at=strftime('%Y-%m-%dT%H:%M:%SZ','now'), recorded_run_id=? WHERE id=?", (run_id, p["id"]))
-    conn.execute("UPDATE read_answer SET state='recorded' WHERE packet_id=? AND state='staged'", (p["id"],))
     moved = []
-    for v in p["views"]:
-        src = pathlib.Path(v)
-        if src.exists():
-            dst = src.parent / "archive" / src.name
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            src.replace(dst)
-            moved.append(dst.as_posix())
-    if moved:
-        conn.execute("UPDATE read_packet SET views=? WHERE id=?", (json.dumps(moved), p["id"]))
+    for q in unit_packets(conn, packet(conn, pid)):      # #2654: every part of a unit served in parts is recorded with it
+        p = packet(conn, q)
+        conn.execute("UPDATE read_packet SET state='recorded', recorded_at=strftime('%Y-%m-%dT%H:%M:%SZ','now'), recorded_run_id=? WHERE id=?", (run_id, p["id"]))
+        conn.execute("UPDATE read_answer SET state='recorded' WHERE packet_id=? AND state='staged'", (p["id"],))
+        mine = []
+        for v in p["views"]:
+            src = pathlib.Path(v)
+            if src.exists():
+                dst = src.parent / "archive" / src.name
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                src.replace(dst)
+                mine.append(dst.as_posix())
+        if mine:
+            conn.execute("UPDATE read_packet SET views=? WHERE id=?", (json.dumps(mine), p["id"]))
+        moved += mine
     return moved
 
 
