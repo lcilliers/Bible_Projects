@@ -83,3 +83,7 @@ Second part (2026-11-30 to 2026-12-01, after the first close): the size block of
 - Commit: 3b36ba45d6b54ef72629c2c989271c2c305a9f37 (session 20261130: Developer Mode fixes ... session log and close)
 - Push: `To https://github.com/lcilliers/Bible_Projects.git` / `0972438e..3b36ba45  main -> main`
 - Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v480-20261130.md); publish (SC12) not needed.
+- Second close (2026-12-01): commit 55bbefc85c72fec1f40ccc2cddc4b303ece69b9d (session 20261130: #2655 rule 139; #2654 read in parts; #2656 subgroup makeup, screen and review before S1; #2657 raised; session log and close)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `9e447498..55bbefc8  main -> main`
+- Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v491-20261201.md); publish (SC12) not needed.
+- Left out of the commit: Logs/compliance/COMPLIANCE-20261201-0ca1df83.md (another session's, run mode, still open) and iba/app/db/dataset/ (untracked before this session).
