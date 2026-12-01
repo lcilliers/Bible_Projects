@@ -29,3 +29,9 @@ Session id: 22d3569b-3ca6-4ca4-a1bd-f246fc32f820 (run)
 
 ## 6. Git
 
+- Branch: main
+- Commit: d965192f (session 20261201: desire subgroup eager; eagerness step S1 (words) recorded and validated ... SC18 Cycle audit FAIL carried on #2645)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `9da717c6..d965192f  main -> main`
+- Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v510-20261201.md); publish (SC12) not needed.
+- Left out of the commit: the working-tree changes of other sessions (Developer Mode work of #2660 and #2663, config and escalation exports, Logs/compliance/COMPLIANCE-20261201-c091db1d.md, the readsweep views of the earlier desire run).
+
