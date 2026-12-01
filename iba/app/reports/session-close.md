@@ -1,9 +1,9 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-12-01T05:55:44Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-12-01T09:50:28Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `cd1cef13-994d-4746-be45-536639e1035d` (CLAUDE_CODE_SESSION_ID; mode developer); started 2026-12-01T05:23:27Z; window base commit `5617d8b6fd93ffc99c28b207d6b9756faeacda28`
-- compliance file: `Logs/compliance/COMPLIANCE-20261201-cd1cef13.md`; session log: `Logs/SESSION-LOG-20261201-dev-grounds-grouping-tests.md`
+- session: `600b0fcf-f664-4856-9b20-fac0a606b550` (CLAUDE_CODE_SESSION_ID; mode standard); started 2026-12-01T07:08:16Z; window base commit `4ba364ddddf9c35766b5d9e5d2dd38d26205a2cf`
+- compliance file: `Logs/compliance/COMPLIANCE-20261201-600b0fcf.md`; session log: `Logs/SESSION-LOG-20261201-personal-no-project-work.md`
 - **open findings: 0**; cleared by disposition: 4
 
 
@@ -43,10 +43,13 @@ _no finding_
 <a id="sc3-researchers-words-recorded"></a>
 ## SC3 Researcher's words recorded
 
-- cleared `SC3:7bfc7326`: researcher message 2026-12-01T05:41 is too short to be matched; name where it is recorded: "2657 option b" -- disposition: recorded in #2657 v3
-- cleared `SC3:156948cf`: researcher message 2026-12-01T05:47 is in no escalation comment written this session: "it seems like you have just completed the grouping for all the collections - did you update the database?" -- disposition: no record needed: a question about whether the live database was written, answered in chat from read-only checks of the live tables; no decision or open work arose
-- cleared `SC3:d2797698`: researcher message 2026-12-01T05:48 is too short to be matched; name where it is recorded: "fix #2659" -- disposition: recorded in #2659 v2
-- cleared `SC3:e395c7a8`: researcher message 2026-12-01T05:52 is in no escalation comment written this session: "approved 2657, 2658 and 2659." -- disposition: recorded in #2658 v6
+- cleared `SC3:3e9041e0`: researcher message 2026-12-01T07:08 is in no escalation comment written this session: "what are all the documents that would be required for probate on death in the UK" -- disposition: no record needed: personal question about UK probate, outside the project's scope; no project item
+- cleared `SC3:c4975bcf`: researcher message 2026-12-01T07:14 is in no escalation comment written this session: "the following is a broad list of the estate - prepare a checklist of all the documents that should be in place for the probate: 
+
+<pasted_content id="eee1">
+Lia" -- disposition: no record needed: personal estate list (private financial details) for a probate checklist, outside the project's scope; deliberately kept out of the project record
+- cleared `SC3:207ce2cb`: researcher message 2026-12-01T07:31 is in no escalation comment written this session: "what is the rules around gifts, in terms of record keeping" -- disposition: no record needed: personal question about gift record-keeping for inheritance tax, outside the project's scope
+- cleared `SC3:278d016b`: researcher message 2026-12-01T09:48 is too short to be matched; name where it is recorded: "close-session" -- disposition: no record needed: the instruction to run session-close, carried out by this close
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
