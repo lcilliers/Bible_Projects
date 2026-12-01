@@ -1,10 +1,10 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-12-01T09:50:28Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-12-01T09:54:43Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `600b0fcf-f664-4856-9b20-fac0a606b550` (CLAUDE_CODE_SESSION_ID; mode standard); started 2026-12-01T07:08:16Z; window base commit `4ba364ddddf9c35766b5d9e5d2dd38d26205a2cf`
-- compliance file: `Logs/compliance/COMPLIANCE-20261201-600b0fcf.md`; session log: `Logs/SESSION-LOG-20261201-personal-no-project-work.md`
-- **open findings: 0**; cleared by disposition: 4
+- session: `0ca1df83-ddac-4634-aee0-7b30833962d6` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-12-01T05:15:22Z; window base commit `9e447498880548d9403bf0d097f83102333777c9`
+- compliance file: `Logs/compliance/COMPLIANCE-20261201-0ca1df83.md`; session log: `Logs/SESSION-LOG-20261201-run-2645-desire-senses.md`
+- **open findings: 0**; cleared by disposition: 6
 
 
 ## Contents
@@ -43,13 +43,12 @@ _no finding_
 <a id="sc3-researchers-words-recorded"></a>
 ## SC3 Researcher's words recorded
 
-- cleared `SC3:3e9041e0`: researcher message 2026-12-01T07:08 is in no escalation comment written this session: "what are all the documents that would be required for probate on death in the UK" -- disposition: no record needed: personal question about UK probate, outside the project's scope; no project item
-- cleared `SC3:c4975bcf`: researcher message 2026-12-01T07:14 is in no escalation comment written this session: "the following is a broad list of the estate - prepare a checklist of all the documents that should be in place for the probate: 
-
-<pasted_content id="eee1">
-Lia" -- disposition: no record needed: personal estate list (private financial details) for a probate checklist, outside the project's scope; deliberately kept out of the project record
-- cleared `SC3:207ce2cb`: researcher message 2026-12-01T07:31 is in no escalation comment written this session: "what is the rules around gifts, in terms of record keeping" -- disposition: no record needed: personal question about gift record-keeping for inheritance tax, outside the project's scope
-- cleared `SC3:278d016b`: researcher message 2026-12-01T09:48 is too short to be matched; name where it is recorded: "close-session" -- disposition: no record needed: the instruction to run session-close, carried out by this close
+- cleared `SC3:8cadb99b`: researcher message 2026-12-01T05:15 is in no escalation comment written this session: "Task (from the session that started this one):
+Background (from the session that started this one):
+Escalation #2645 runs the desire collection through the anal" -- disposition: no record needed: the task brief sent by the starting session local_ea244719, not a message typed by the researcher; its instruction start-run 2645 continue is recorded on #2645 v37
+- cleared `SC3:35f9501c`: researcher message 2026-12-01T05:23 is too short to be matched; name where it is recorded: "Close the run" -- disposition: recorded in #2645 v40
+- cleared `SC3:e8068175`: researcher message 2026-12-01T05:54 is too short to be matched; name where it is recorded: "run it here" -- disposition: recorded in #2645 v42
+- cleared `SC3:b14f9e36`: researcher message 2026-12-01T06:29 is too short to be matched; name where it is recorded: "pause" -- disposition: recorded in #2645 v43
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
@@ -91,8 +90,8 @@ _no finding_
 
 _no finding_
 
-_no finding_
+- cleared `SC16:Escalation.ps1_-Action_Raise`: Escalation.ps1 -Action Raise failed 2 times this session: Raise refused, 3 problem(s):; error: short_description is 82 chars, over the 60-char title limit. It must read like a title/subject naming the topic - -- disposition: fixed: my own usage slips, a Raise sent without its parameters to see them and a title over 60 characters; the shortened title was raised as #2658; no tool fault
 
 _no finding_
 
-_no finding_
+- cleared `SC18:desire`: the Cycle audit of desire since 2026-12-01T05:15:22Z is FAIL: 4 unstated refusal(s), 0 crash(es), 0 other file(s), 280 call(s) outside the package (2026-12-01T05:15:29 Skill: {"skill": "start-run", "args": "2645 continue"}; 2026-12-01T05:15:32 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-12-01T05:15:34 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645

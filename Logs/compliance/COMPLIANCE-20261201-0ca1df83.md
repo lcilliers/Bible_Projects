@@ -53,4 +53,6 @@ _(session-close: one line per finding still open: `- <finding key> :: fixed` | `
 - SC3:35f9501c :: recorded in #2645 v40
 - SC16:Escalation.ps1_-Action_Raise :: fixed: my own usage slips, a Raise sent without its parameters to see them and a title over 60 characters; the shortened title was raised as #2658; no tool fault
 - SC18:desire :: carried #2645
+- SC3:e8068175 :: recorded in #2645 v42
+- SC3:b14f9e36 :: recorded in #2645 v43
 
