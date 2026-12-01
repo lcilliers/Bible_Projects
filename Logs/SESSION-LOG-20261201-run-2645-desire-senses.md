@@ -33,3 +33,9 @@ Session id: 0ca1df83-ddac-4634-aee0-7b30833962d6 (run)
 
 ## 6. Git
 
+- Branch: main
+- Commit: b39723c4 (session 20261201: desire subgroup desire; desired; desires; desiring; desirous run (#2645 v37-v41) ... session log and close)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `5617d8b6..b39723c4  main -> main`
+- Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v493-20261201.md); publish (SC12) not needed.
+- Left out of the commit: Logs/compliance/COMPLIANCE-20261201-cd1cef13.md (another session's) and iba/app/db/dataset/ (untracked before this session).
+
