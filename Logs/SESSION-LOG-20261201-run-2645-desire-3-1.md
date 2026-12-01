@@ -33,4 +33,7 @@ Session id: 52b2eabd-55e1-4479-a070-3bad6e3ae5d0 (run session, compliance file L
 
 ## 6. Git
 
-(written at the git confirmation commit)
+- Branch: main
+- Commit: b6100c27 (session 20261201: desire subgroup desire; desired; desires; desiring; desirous step 3.1 recorded and validated ...)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git  4a5b6218..b6100c27  main -> main`
+- Not committed by this run: the uncommitted Developer Mode work in the folder (carried on #2660, SC10) and files of other sessions.
