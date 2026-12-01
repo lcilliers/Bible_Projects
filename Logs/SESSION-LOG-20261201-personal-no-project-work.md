@@ -28,4 +28,8 @@ Session id: 600b0fcf-f664-4856-9b20-fac0a606b550 (standard)
 
 ## 6. Git
 
-_(written after the first commit)_
+- Branch: main
+- Commit: 6b7ded1a (session 20261201: no project work (personal questions only); compliance file written at close, session log and close (Session-Close.ps1 0 open findings, v499))
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `4ba364dd..6b7ded1a  main -> main`
+- Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v499-20261201.md); publish (SC12) not needed.
+- Left out of the commit, as another session's work (session 3a987ad0, started 09:16 today, no log yet): Logs/compliance/COMPLIANCE-20261201-3a987ad0.md, the escalation outputs in outputs/escalation/ (v59 context, v305 list, v45 thread audit, and the archive moves of v58, v304, v44), and the 60 file moves under _analytics/surfaces/working_files/layers/. Also left out: iba/app/db/dataset/ (untracked before this session).
