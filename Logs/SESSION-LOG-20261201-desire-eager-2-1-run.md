@@ -30,4 +30,6 @@ Session id: 1d7fa196-6cc0-4b25-ae7a-c5c738e3e1a8 (run)
 
 ## 6. Git
 
-- written after the commit
+- branch: main
+- commit: a99129ec (session 20261201: desire subgroup eager; eagerness step 2.1 (structure) recorded and validated)
+- push: 57a75ab4..a99129ec  main -> main (https://github.com/lcilliers/Bible_Projects.git)
