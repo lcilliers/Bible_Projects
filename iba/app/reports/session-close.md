@@ -1,6 +1,6 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-12-01T10:21:58Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-12-01T10:35:19Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
 - session: `3a987ad0-b476-4795-b99b-890ae19e77bc` (CLAUDE_CODE_SESSION_ID; mode standard); started 2026-12-01T09:15:08Z; window base commit `4ba364ddddf9c35766b5d9e5d2dd38d26205a2cf`
 - compliance file: `Logs/compliance/COMPLIANCE-20261201-3a987ad0.md`; session log: `Logs/SESSION-LOG-20261201-run-2645-desire-sweep-evidence.md`
