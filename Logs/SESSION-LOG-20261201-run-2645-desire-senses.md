@@ -42,3 +42,7 @@ Second part (same session, after the researcher reported the Developer Mode fix 
 - Push: `To https://github.com/lcilliers/Bible_Projects.git` / `5617d8b6..b39723c4  main -> main`
 - Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v493-20261201.md); publish (SC12) not needed.
 - Left out of the commit: Logs/compliance/COMPLIANCE-20261201-cd1cef13.md (another session's) and iba/app/db/dataset/ (untracked before this session).
+- Second close: commit 1aff0f4a8a9326dba5940e1fc023fadb4c33a99a (session 20261201: desire subgroup run resumed after #2658 (#2645 v42-v43) ... session log and close)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `e45eace4..1aff0f4a  main -> main`
+- Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v501-20261201.md); publish (SC12) not needed.
+- Left out of the second commit: Logs/compliance/COMPLIANCE-20261201-3a987ad0.md and the outputs/escalation list, context and thread-audit exports (another session's), and iba/app/db/dataset/.
