@@ -1,9 +1,9 @@
 # Session close (#1875, rebuilt #2173)
 
-> Generated 2026-12-01T15:45:25Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
+> Generated 2026-12-01T15:56:47Z by `session.close` (#1875, rebuilt #2173). Detection only; remediation is Claude's (`.claude/commands/session-close.md`). A finding is cleared by fixing it, or by a disposition in the compliance file's `## Close dispositions` that the check accepts. **The commit is blocked while any finding is open.**
 
-- session: `e58c9b35-fe6e-4a27-a3a1-43981ed2d93b` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-12-01T15:43:07Z; window base commit `e5e0da44846e90be27ac130b56c6f2785932ceb8`
-- compliance file: `Logs/compliance/COMPLIANCE-20261201-e58c9b35.md`; session log: `Logs/SESSION-LOG-20261201-desire-eager-1-2-run.md`
+- session: `1d7fa196-6cc0-4b25-ae7a-c5c738e3e1a8` (CLAUDE_CODE_SESSION_ID; mode run); started 2026-12-01T15:48:40Z; window base commit `57a75ab417bde49aee857dbe1c27a3d83ace73e0`
+- compliance file: `Logs/compliance/COMPLIANCE-20261201-1d7fa196.md`; session log: `Logs/SESSION-LOG-20261201-desire-eager-2-1-run.md`
 - **open findings: 0**; cleared by disposition: 7
 
 
@@ -43,8 +43,8 @@ _no finding_
 <a id="sc3-researchers-words-recorded"></a>
 ## SC3 Researcher's words recorded
 
-- cleared `SC3:6b921302`: researcher message 2026-12-01T15:43 is in no escalation comment written this session: "Background (from the session that started this one):
-This is a sole-researcher Bible study. The IBA app (`iba/app/`, database `iba/app/db/iba.db`) controls the " -- disposition: recorded in #2645 v65
+- cleared `SC3:e9237b89`: researcher message 2026-12-01T15:48 is in no escalation comment written this session: "Background (from the session that started this one):
+This is a sole-researcher Bible study. The IBA app (`iba/app/`, database `iba/app/db/iba.db`) controls the " -- disposition: recorded in #2645 v71
 
 <a id="sc4-open-items-in-the-register"></a>
 ## SC4 Open items in the register
@@ -94,4 +94,4 @@ _no finding_
 
 _no finding_
 
-- cleared `SC18:desire`: the Cycle audit of desire since 2026-12-01T15:43:07Z is FAIL: 0 unstated refusal(s), 0 crash(es), 0 other file(s), 20 call(s) outside the package (2026-12-01T15:43:10 Skill: {"skill": "start-run", "args": "#2645"}; 2026-12-01T15:43:12 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-12-01T15:43:14 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
+- cleared `SC18:desire`: the Cycle audit of desire since 2026-12-01T15:48:40Z is FAIL: 2 unstated refusal(s), 0 crash(es), 0 other file(s), 28 call(s) outside the package (2026-12-01T15:48:42 Skill: {"skill": "start-run", "args": "#2645"}; 2026-12-01T15:48:45 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run; 2026-12-01T15:48:46 PowerShell: .\iba\app\ps\Compliance.ps1 -Action Template -Mode Run) -- disposition: carried #2645
