@@ -19,6 +19,8 @@ from iba.app.lib.cfg import Cfg  # noqa: E402
 
 results = []
 RUN = "TEST-2509"
+# the tables GroupRecord writes: the grouping's own, and the read contract's (#2637 design v2 F1: the packet, its answer items, its refusals, its views)
+GRANTS = {"collection_subgroup", "collection_subgroup_surface", "ib_node", "ib_observation_change", "surface_event", "read_packet", "read_answer", "read_failure", "file_manifest"}
 
 
 def case(cid, desc, passed, evidence=""):
@@ -53,7 +55,7 @@ def main(db, scratch):
     case("B2", "the boundary check of the alignment check finds nothing on the live configuration", [e for e in la.find(conn, ROOT) if "layer.reading" in e] == [], [e for e in la.find(conn, ROOT) if "layer.reading" in e])
     case("B3", "the steps, grants, settings and four method rules of the grouping are registered",
          one("SELECT count(*) FROM cfg_step WHERE step IN ('collection.group_pull','collection.group_record') AND inactive=0") == 2
-         and one("SELECT count(*) FROM cfg_write_grant WHERE writer='collection.group_record' AND inactive=0") == 5
+         and {r[0] for r in q("SELECT table_name FROM cfg_write_grant WHERE writer='collection.group_record' AND inactive=0")} == GRANTS
          and one("SELECT count(*) FROM cfg_method_rule WHERE step='collection.group_record' AND active=1") == 4
          and gs["min_text_chars"] == 40 and bool(cfg.setting("group.report_name")), "")
 
@@ -65,8 +67,8 @@ def main(db, scratch):
     denied = []
 
     def _auth(action, a1, a2, a3, a4):
-        if action == sqlite3.SQLITE_READ and a1 in ("verse_lexical", "verse"):
-            denied.append(a1)
+        if action == sqlite3.SQLITE_READ and a1 == "verse" and a2 == "text":      # the codes of each surface, with count, gloss and rendering share, are read from verse_lexical and verse's reference (#2656 G1)
+            denied.append(f"{a1}.{a2}")
             return sqlite3.SQLITE_DENY
         return sqlite3.SQLITE_OK
     conn.set_authorizer(_auth)
@@ -74,21 +76,35 @@ def main(db, scratch):
         path, n = cg.pull(conn, cfg, name, pathlib.Path(scratch))
     finally:
         conn.set_authorizer(None)
-    d = json.loads(path.read_text(encoding="utf-8"))
-    case("P1", "the working file has one row for each surface of the index, each with what the WordNet tables say of it and a seed group, and no verse or code (#2538, 2026-11-24)",
+    # the package is kept in read_packet, not in a file (#2637 design v2 F1); the pull wrote its readable view
+    pkt = conn.execute("SELECT id, package, views FROM read_packet WHERE command='GroupPull' AND collection=? ORDER BY id DESC LIMIT 1", (name,)).fetchone()
+    d = json.loads(pkt[1])
+    case("P0", "the pull keeps its package in read_packet and writes its readable view, no JSON working file",
+         d.get("packet") == pkt[0] and not path.exists() and all(pathlib.Path(v).exists() for v in json.loads(pkt[2] or "[]")) and bool(json.loads(pkt[2] or "[]")), pkt[2])
+    case("P1", "the package has one row for each surface of the index, each with what the WordNet tables say of it, a seed group and its codes, and no verse (#2538, 2026-11-24; #2656 G1)",
          n == len(rows0) == len(d["rows"]) and len({r["surface"] for r in d["rows"]}) == n
-         and all("wordnet" in r and "seed_group" in r and "codes" not in r and "verses" not in r and {"in_wordnet", "network_kind", "neighbours"} <= set(r["wordnet"]) for r in d["rows"]), f"{n} rows")
+         and all("wordnet" in r and "seed_group" in r and isinstance(r.get("codes"), list) and "verses" not in r and {"in_wordnet", "network_kind", "neighbours"} <= set(r["wordnet"]) for r in d["rows"]), f"{n} rows")
     case("P2", "no row is split by code and none has a by_code fill", all(not r.get("strong") and "by_code" not in r["fill"] for r in d["rows"]), "")
-    case("P3", "the pull reads neither verse_lexical nor verse (an authorizer refuses any read of them and the pull completes)", not denied and n == len(rows0), denied[:3])
+    case("P3", "the pull reads no verse text (an authorizer refuses any read of verse.text and the pull completes, with each surface's codes)",
+         not denied and n == len(rows0) and not d.get("makeup_fault") and any(r["codes"] for r in d["rows"]), (denied[:3], d.get("makeup_fault")))
     own = [r for r in d["rows"] if not r["wordnet"]["in_wordnet"] or r["wordnet"]["network_kind"] in (None, "no_pair")]
-    case("P4", "a surface with no WordNet entry is a subgroup on its own: its seed group is the surface itself and no other surface shares it",
-         all(r["seed_group"] == r["surface"] for r in own) and all(sum(1 for x in d["rows"] if x["seed_group"] == r["surface"]) == 1 for r in own), f"{len(own)} surfaces with no WordNet entry")
+    paired = {r["seed_group"] for r in d["rows"] if r not in own}
+
+    def _placed(r):      # GP-01 (#2646): joins the word family it is built on, or a seed of phrases sharing its head-word stem, or else is a subgroup on its own
+        sharing = [x for x in d["rows"] if x["seed_group"] == r["seed_group"] and x is not r]
+        if r["seed_group"] in paired:
+            return True
+        if sharing:
+            return all(x in own for x in sharing) and len(r["surface"].split()) > 1 and all(len(x["surface"].split()) > 1 for x in sharing)
+        return r["seed_group"] == r["surface"]
+    case("P4", "a surface with no WordNet pair joins the word family it is built on, or its phrases' head-word stem, and one no family takes is a subgroup on its own (GP-01, #2646)",
+         bool(own) and all(_placed(r) for r in own), [(r["surface"], r["seed_group"]) for r in own])
     # ── refusals (each leaves nothing written)
     before = (one("SELECT count(*) FROM collection_subgroup"), one("SELECT count(*) FROM collection_subgroup_surface WHERE state!='unplaced' AND deleted=0"))
     DEF = "the surfaces of this group mean a falling away from what was held, as the dictionary gives their meaning (test of #2509)"
 
     def filled(rows_to_group, groups, extra=None):
-        f = json.loads(path.read_text(encoding="utf-8"))
+        f = json.loads(pkt[1])
         f["groups"] = groups
         for i, r in enumerate(f["rows"]):
             r["fill"] = {"group": rows_to_group(i, r), "reason": "", "certainty": "decided", "uncertain": ""}

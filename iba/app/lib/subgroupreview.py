@@ -131,10 +131,16 @@ def makeup(conn, cfg, name: str, L=None) -> dict:
 def surface_codes(conn, cfg, name: str) -> dict:
     """G1, for GroupPull: each surface of the collection with its codes in the collection, each with its count, short gloss and rendering share (the
     collection's words are the stems of its member surfaces). The codes are evidence of size and makeup; the surface is still placed whole (GP-02)."""
-    from . import layerreading as lr
+    from . import collectionevidence as ev
+    from . import collectionindex as ci
     st = settings(conn)
-    L = lr.load(conn, cfg, name, pairs=False)
-    occ = [o for o in L["d"]["occurrences"] if o.get("index_state") not in ("isolated", "not indexed")]
+    # the member occurrences by the one membership rule (collectionevidence.build_collection), read from verse_lexical with no verse text (#2657: the pull reads no verse);
+    # each placed by its index row, (surface, code) or the surface whole, as layerreading.load places them
+    cid, cname = ci._collection(conn, name)
+    d = ev.build_collection(conn, ev.resolve(conn, [cname])[0], ev.read_settings(cfg)["tiers"], ev.Order(conn), lean=True, text=False)
+    by = {(r[0], r[1]): r[2] for r in conn.execute(
+        "SELECT t.surface, i.strong, i.state FROM collection_subgroup_surface i JOIN surface_term t ON t.id=i.term_id WHERE i.deleted=0 AND i.collection_id=?", (cid,))}
+    occ = [o for o in d["occurrences"] if by.get((o["surface"], o["strong"]), by.get((o["surface"], None), "not indexed")) not in ("isolated", "not indexed")]
     words = {stem(o["surface"]) for o in occ}
     memo, info = {}, {}
     by = collections.defaultdict(collections.Counter)

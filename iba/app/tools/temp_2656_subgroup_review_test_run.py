@@ -5,6 +5,8 @@ Runs on a COPY of iba.db (never live); the copy's report and view folders point 
   M   the migration (29 writes) and its re-run (none); the refusal registry whole
   G   GroupPull of desire: each surface's codes with count, gloss and rendering share; the makeup of the current subgroups; the codes under more than
       one subgroup (G2309 under want, desire and will)
+  D0  a review a live run has since recorded on the desire subgroup is set back on the copy (its events soft-deleted, its unanswered 1.1 row too), only where it excluded
+      nothing and its 1.1 is unanswered; otherwise D0 fails and the D cases do not run
   D   the desire subgroup (S1 closed before the review existed): LayerNext names its review; ReadSenses is refused until it is screened; the review
       package asks the screen alone (no split: its loop has started); answered (function words excluded, the rest kept) and recorded: the excluded
       pairs' S1 rows retired with their observations, the review marked, LayerNext names ReadSenses
@@ -102,7 +104,23 @@ def main(db):
     sh = pkg.get("codes_under_more_than_one_subgroup", {}).get("G2309", {})
     case("G3 G2309 is named under want, desire and will, as information", set(sh) >= {WILL, DES, "want; wanted; wants"}, sh)
 
-    # D: the desire subgroup, its S1 closed before the review existed
+    # D: the desire subgroup, its S1 closed before the review existed. A live run may have screened it since (#2645, 2026-12-01: every pair kept); the copy is
+    # set back to unscreened by soft-deleting that review's events, which is whole only where the review excluded nothing (no excluded index row, no S1 row retired by it)
+    gid0 = conn.execute("SELECT id FROM collection_subgroup WHERE name=? AND deleted=0", (DES,)).fetchone()[0]
+    runs = {r[0] for r in conn.execute("SELECT run_id FROM surface_event WHERE deleted=0 AND action='subgroup_review' AND subject_kind='collection_subgroup' AND subject_id=?", (gid0,))}
+    if runs:
+        ph = ",".join("?" * len(runs))
+        excl = conn.execute(f"SELECT count(*) FROM surface_event WHERE deleted=0 AND action='screen_exclude' AND run_id IN ({ph})", sorted(runs)).fetchone()[0]
+        retired = conn.execute(f"SELECT count(*) FROM collection_layer_item WHERE run_id IN ({ph}) AND state='retired'", sorted(runs)).fetchone()[0]
+        opened = conn.execute("SELECT id, state, observation_id FROM collection_layer_item WHERE subgroup_id=? AND step='1.1' AND deleted=0", (gid0,)).fetchall()
+        answered = [r for r in opened if r[1] != "open" or r[2] is not None]
+        case("D0 the copy's desire review excluded nothing and its 1.1 is not answered, so it is set back to unscreened, 1.1 not opened, whole",
+             excl == 0 and retired == 0 and not answered, (sorted(runs), excl, retired, answered))
+        if excl or retired or answered:
+            return
+        conn.execute(f"UPDATE surface_event SET deleted=1 WHERE deleted=0 AND action IN ('subgroup_review','screen_keep') AND run_id IN ({ph})", sorted(runs))
+        conn.executemany("UPDATE collection_layer_item SET deleted=1 WHERE id=?", [(r[0],) for r in opened])
+        conn.commit()
     o = h.layer_next(ctx(cfg, "collection.layer_next", Collection=COLL))
     case("D1 LayerNext names the review of the desire subgroup", "ReadReview" in o.message and "step review" in o.message, o.message[-600:])
     o = h.read_senses(ctx(cfg, "collection.read_senses", Collection=COLL, Subgroup=DES))
@@ -112,7 +130,9 @@ def main(db):
     p = readanswer.packet(conn, int(m.group(1))) if m else {"package": {}}
     pk = p["package"]
     case("D3 the review package asks the screen alone (the loop has started: no decision, no split)", o.condition == "ok" and pk.get("screen")
-         and "decision" not in pk.get("answer", {}) and pk["unit"]["loop_started"], o.message[:400])
+         and "decision" not in pk.get("answer", {}) and pk.get("unit", {}).get("loop_started"), o.message[:400])
+    if "id" not in p:      # no review package: the D cases that answer it cannot run
+        return
     before = {r[0]: r[1] for r in conn.execute("SELECT subject, state FROM collection_layer_item WHERE subgroup_id=(SELECT id FROM collection_subgroup WHERE name=? AND deleted=0) "
                                                "AND step='S1' AND deleted=0", (DES,))}
     ex = answer_screen(conn, p["id"], pk.get("screen", []), "TEST-2656-D")

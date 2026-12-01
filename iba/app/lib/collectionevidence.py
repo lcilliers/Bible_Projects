@@ -120,11 +120,12 @@ def _terms(conn):
     return terms, of_base
 
 
-def build_collection(conn, col: dict, tiers: list, order: Order, lean: bool = False, only_surfaces=None) -> dict:
+def build_collection(conn, col: dict, tiers: list, order: Order, lean: bool = False, only_surfaces=None, text: bool = True) -> dict:
     """Everything stored for one collection, as lists of dicts, from the tables only. `lean` reads only what the layered reading uses (the links, the member terms and the occurrences);
     the chain of nodes, observations and claims, the phrases and the faults are the evidence report's and are not read (#2538: the read is as targeted as the work in hand).
     `only_surfaces`: the surfaces of one subgroup (researcher 2026-11-24: a subgroup is read in isolation, nothing of the others is read): only their terms and occurrences are read;
-    d["all_surfaces"] keeps the surfaces of the whole collection (from the links, no occurrence read) so a word of another subgroup is still typed as a member of the collection."""
+    d["all_surfaces"] keeps the surfaces of the whole collection (from the links, no occurrence read) so a word of another subgroup is still typed as a member of the collection.
+    `text=False`: the occurrences carry no verse text (the verse is joined for its reference only; #2657, the codes of GroupPull)."""
     d = {"kind": "collection", "name": col["name"], "collection": col, "tiers": tiers}
     terms, of_base = _terms(conn)
     d["links"] = _dicts(conn.execute(
@@ -157,7 +158,7 @@ def build_collection(conn, col: dict, tiers: list, order: Order, lean: bool = Fa
     if only_surfaces is not None:
         surfaces &= set(only_surfaces)
         d["terms"] = [t for t in d["terms"] if t["surface"] in surfaces]
-    occ = _occurrences(conn, order, surfaces=surfaces)
+    occ = _occurrences(conn, order, surfaces=surfaces, text=text)
     for o in occ:
         o["memb"] = "/".join(sorted(tier_of[o["surface"]], key=lambda x: TIER_ORDER.get(x, 9)))
     occ.sort(key=lambda o: (o["surface"], o["sk"], o["position"] if o["position"] is not None else 0, o["code_ordinal"] or 0, o["vl_id"]))
@@ -372,22 +373,23 @@ _OCC_COLS = ("vl_id", "surface", "strong", "morph", "code_ordinal", "position", 
              "verse_id", "osis", "reference", "text", "verse_deleted", "vl_role", "is_negator", "party_kind", "unit_size")
 
 
-def _occurrences(conn, order: Order, surfaces=None, verse_ids=None) -> list[dict]:
+def _occurrences(conn, order: Order, surfaces=None, verse_ids=None, text: bool = True) -> list[dict]:
     """The live verse_lexical rows asked for, read by index and never by a pass over the table (#2538, researcher 2026-11-24: the read of the base data is as targeted as possible).
     `surfaces`: the lower-cased surfaces wanted, found by idx_verse_lexical_surface_lc a chunk at a time; with `verse_ids` as well, the rows of those verses only (the surfaces
-    are searched, then the verses kept). `verse_ids` alone: the rows of those verses, by idx_verse_lexical_verse_id."""
+    are searched, then the verses kept). `verse_ids` alone: the rows of those verses, by idx_verse_lexical_verse_id. `text=False`: the verse text is not read (None)."""
+    sel = _OCC_SELECT if text else _OCC_SELECT.replace("v.text,", "NULL,")
     rows = []
     if surfaces is not None:
         keep = None if verse_ids is None else set(verse_ids)
         want = sorted(surfaces)
         for i in range(0, len(want), CHUNK):
             part = want[i:i + CHUNK]
-            rows += [r for r in conn.execute(_OCC_SELECT + f"lower(trim(vl.surface)) IN ({','.join('?' * len(part))})", part) if keep is None or r[10] in keep]
+            rows += [r for r in conn.execute(sel + f"lower(trim(vl.surface)) IN ({','.join('?' * len(part))})", part) if keep is None or r[10] in keep]
     else:
         ids = sorted(set(verse_ids or ()))
         for i in range(0, len(ids), CHUNK):
             part = ids[i:i + CHUNK]
-            rows += conn.execute(_OCC_SELECT + f"vl.verse_id IN ({','.join('?' * len(part))})", part).fetchall()
+            rows += conn.execute(sel + f"vl.verse_id IN ({','.join('?' * len(part))})", part).fetchall()
     occ = []
     for r in rows:
         o = dict(zip(_OCC_COLS, r))

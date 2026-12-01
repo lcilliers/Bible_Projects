@@ -608,6 +608,20 @@ def _lexicon(conn, strong: str, limit: int = 700) -> dict:
             "related": rel}
 
 
+def served_meaning(conn, cfg, item: str, code: str) -> dict:
+    """What the read whose answer item is `item` (cfg_setting layer.read_types) serves of one lettered code: with full_lexicon the lexicon (_lexicon), otherwise the sense the
+    lettered code carries, its head in strong_sense with its meaning range; each cut to the read's lexicon_chars. The read and the lexicon grounds check of LR-02 both take
+    the code's text from here, so the grounds are checked against the words the reader was given (#2658)."""
+    rts = cfg.required_setting("layer.read_types")
+    rts = json.loads(rts) if isinstance(rts, str) else rts
+    rt = {x["item"]: x for x in rts.values() if isinstance(x, dict) and x.get("item")}[item]      # a missing read or lexicon_chars is a fault of the config: a crash, not a refusal
+    if rt.get("full_lexicon"):
+        return _lexicon(conn, code, rt["lexicon_chars"])
+    h = conn.execute("SELECT head FROM strong_sense WHERE strong=? AND deleted=0", (code,)).fetchone()
+    tree = [f"{r[0] or ''} {r[1] or ''}".strip() for r in conn.execute("SELECT sense_code, sense_text FROM strong_meaning_tree WHERE strong_variant=? AND deleted=0 ORDER BY sort", (code,))]
+    return {"sense_head": h[0] if h else None, "meaning_range": "; ".join(tree)[:rt["lexicon_chars"]]}
+
+
 def _prompts(conn, codes: list) -> list[dict]:
     """The catalogue questions of an item, by code (a pointer, not a copy of the bank; they are prompts and are never answered by force, RG-17)."""
     out = []
@@ -850,7 +864,7 @@ def _row_obs(conn, lid: int, oid) -> list[int]:
     return sorted(ids)
 
 
-def _text_rules(cfg, conn, s, idef, text: str, basis, grounds, nodes, where: str, errors: list) -> None:
+def _text_rules(cfg, conn, s, idef, text: str, basis, grounds, nodes, where: str, errors: list, item: str | None = None) -> None:
     """The rules of an observation's text, the same ones the readings enforce (observationrecord.check): an observation is founded in its verses and never repeats their text
     (B:131, more than reading.observation_items max_verse_words_copied consecutive words), a quotation is the ESV's wording (the quote check of the narrative and the readings), a read
     observation names its grounds in the words of the verse (parts.grounds, RS-08), and where the item says so the text names the verses it is tied to (B:131)."""
@@ -880,7 +894,9 @@ def _text_rules(cfg, conn, s, idef, text: str, basis, grounds, nodes, where: str
         else:      # grounds are runs of words copied exactly, several runs separated by ";" or "..." (LR-02; #2637 v20 K5): each run is checked
             runs = [_words(x) for x in re.split(r";|\.\.\.|\u2026", g) if _words(x).strip()] or [gw]
             if idef.get("grounds_in") == "lexicon":
-                blob = _words(" ".join(" ".join(str(v) for v in _lexicon(conn, c, 4000).values() if v) for c in {x[0]["strong"] for x in nodes if x[0].get("strong")}))
+                # the text of each code is what the read served (served_meaning), each value reduced to its words on its own, the codes in order (#2658)
+                blob = " " + " ".join(w for c in sorted({x[0]["strong"] for x in nodes if x[0].get("strong")})
+                                      for v in served_meaning(conn, cfg, item, c).values() if v for w in [_words(str(v)).strip()] if w) + " "
                 if not all(r_ in blob for r_ in runs):
                     errors.append(f"{where}: the grounds {g!r} are not words of the lexicon entries of the codes the observation is about (the dictionary meaning is the ground of this item; each run copied exactly)")
             elif nodes:
@@ -972,7 +988,7 @@ def _plan_flags(conn, cfg, s: dict, sd: dict, L: dict, lr: tuple, flags, where: 
         if not nodes:
             errors.append(f"{fw}: names no occurrence (fill occurrences: occurrence ids or verse references)")
         else:
-            _text_rules(cfg, conn, s, idef, text, f.get("basis"), f.get("grounds"), nodes, fw, errors)
+            _text_rules(cfg, conn, s, idef, text, f.get("basis"), f.get("grounds"), nodes, fw, errors, item=item)
         out.append({"text": text, "basis": f.get("basis"), "grounds": (f.get("grounds") or "").strip() or None, "nodes": nodes})
     return out
 
@@ -1108,7 +1124,7 @@ def record(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False
                         errors.append(f"{sw}: {len(twice)} occurrence(s) are already in another sense (each occurrence is in exactly one sense; for example {twice[:4]})")
                 covered |= {x[0]["vl_id"] for x in nodes}
                 if nodes:
-                    _text_rules(cfg, conn, s, idef, text, sn.get("basis"), sn.get("grounds"), nodes, sw, errors)
+                    _text_rules(cfg, conn, s, idef, text, sn.get("basis"), sn.get("grounds"), nodes, sw, errors, item=item)
                 rests = [x for x in (sn.get("rests_on") or []) if isinstance(x, int)]
                 for x in rests:
                     ok_ = conn.execute("SELECT stage FROM ib_observation WHERE id=? AND deleted=0", (x,)).fetchone()
@@ -1195,7 +1211,7 @@ def record(conn, cfg, run_id: str, data: dict, keep: bool, collect: bool = False
                 errors.append(f"{where}: occurrences that are not occurrences of {subject}: {unknown[:5]}")
             nodes = hit
         if nodes:
-            _text_rules(cfg, conn, s, idef, text, fill.get("basis"), fill.get("grounds"), nodes, where, errors)
+            _text_rules(cfg, conn, s, idef, text, fill.get("basis"), fill.get("grounds"), nodes, where, errors, item=item)
         plan.append({"ledger": lr, "disp": "observed", "text": text, "grounds": (fill.get("grounds") or "").strip() or None, "basis": fill.get("basis"), "route": route, "mrole": mrole, "prole": prole, "nodes": nodes, "idef": idef, "older": fill.get("older")})
     if errors and not collect:
         raise LayerError("the file is refused, nothing written; problems:\n  " + "\n  ".join(errors))

@@ -678,12 +678,8 @@ def _senses_data(conn, cfg, s: dict, rt: dict, L: dict, gid: int, subject: str, 
     codes = {}
     for code in sorted({o["strong"] for o in occ.values() if o["strong"]}):
         surfaces = sorted({o["surface"] for o in occ.values() if o["strong"] == code})
-        if rt.get("full_lexicon"):      # the enrichment read: the lexicon is the point (R5): the three sources and the related words, each cut to lexicon_chars
-            codes[code] = {"surfaces": surfaces, **lr._lexicon(conn, code, rt["lexicon_chars"])}
-            continue
-        h = conn.execute("SELECT head FROM strong_sense WHERE strong=? AND deleted=0", (code,)).fetchone()
-        tree = [f"{r[0] or ''} {r[1] or ''}".strip() for r in conn.execute("SELECT sense_code, sense_text FROM strong_meaning_tree WHERE strong_variant=? AND deleted=0 ORDER BY sort", (code,))]
-        codes[code] = {"surfaces": surfaces, "sense_head": h[0] if h else None, "meaning_range": "; ".join(tree)[:rt["lexicon_chars"]]}
+        # the senses read: the sense the lettered code carries (head and range); the enrichment read (full_lexicon): the lexicon is the point (R5). One source with the grounds check (#2658)
+        codes[code] = {"surfaces": surfaces, **lr.served_meaning(conn, cfg, rt["item"], code)}
     return {"occ": occ, "readings": readings, "loose": loose, "codes": codes, "held": held}
 
 
