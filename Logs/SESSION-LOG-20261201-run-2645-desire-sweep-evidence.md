@@ -39,3 +39,9 @@ LayerNext names step 3.1 (ReadElements) of the subgroup next. The run was closed
 
 ## 6. Git
 
+- Branch: main
+- Commit: d40f77fd2112604d72c22fcf3df8412038ca9a0d (session 20261201: desire subgroup desire; desired; desires; desiring; desirous run (#2645 v44-v47) ... session log and close)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `59fce06a..d40f77fd  main -> main`
+- Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v503-20261201.md); publish (SC12) not needed. The compliance file of this session is Mode: standard (the session began with /start-project), so the close ran the standard checks and not SC18, the Cycle audit of a run.
+- Left out of the commit: iba/app/db/dataset/ (untracked before this session).
+
