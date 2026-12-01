@@ -52,5 +52,9 @@ After the run close the researcher raised the cost of the run: the session took 
 - Commit: d40f77fd2112604d72c22fcf3df8412038ca9a0d (session 20261201: desire subgroup desire; desired; desires; desiring; desirous run (#2645 v44-v47) ... session log and close)
 - Push: `To https://github.com/lcilliers/Bible_Projects.git` / `59fce06a..d40f77fd  main -> main`
 - Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v503-20261201.md); publish (SC12) not needed. The compliance file of this session is Mode: standard (the session began with /start-project), so the close ran the standard checks and not SC18, the Cycle audit of a run.
-- Left out of the commit: iba/app/db/dataset/ (untracked before this session).
+- Left out of the commit: iba/app/db/dataset/ (untracked before this session; carried on #2660 v3).
+- Commit: 4357bb13 (session 20261201: #2660 run cost options file); push `2e2949a7..4357bb13  main -> main`.
+- Second close: commit 4485d424390d6706e543df87e611d7a3d1983cd2 (session 20261201: #2660 run cost raised and the Developer Mode work recorded (v1-v3); #2645 on hold behind it (v48); session log and close)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `4357bb13..4485d424  main -> main`
+- Session-Close.ps1: 0 open findings (iba/app/reports/session-close-v504-20261201.md); publish (SC12) not needed.
 
