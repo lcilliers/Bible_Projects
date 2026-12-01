@@ -26,3 +26,7 @@ Run session on the desire collection, subgroup 'desire; desired; desires; desiri
 - #2645 (Claude): the [PC-05] gate and ReadEvidence disagree for subgroup 'desire; desired; desires; desiring; desirous'; a package route for observation 375's missing word-node column is needed, then a fresh /start-run 2645 continue.
 
 ## 6. Git
+
+- branch: main
+- commit: 1c0e7e35afd1f546dded4cfbde8f84c9fdc9724c
+- push: To https://github.com/lcilliers/Bible_Projects.git -- 568a4452..1c0e7e35  main -> main
