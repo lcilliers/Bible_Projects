@@ -66,3 +66,8 @@ All the work was tested on dbsnapshot copies. No study reading and no cfg_* writ
 - Items assigned to Claude and on hold, untouched: #2619, #2637, #2639.
 
 ## 6. Git
+
+- Branch: main
+- Commit: 082fd7c9 (session 20261201: Developer Mode -- #2658 the LR-02 grounds check reads the sense text the read served ... session log and close)
+- Push: `To https://github.com/lcilliers/Bible_Projects.git` / `787ef591..082fd7c9  main -> main`
+- Not committed by this session: the concurrent desire run's files (the readenrichment view and its rules file, the readsenses views moved to archive) and iba/app/db/dataset/, left to that session (#2645); the Logs/devmode/*.log test outputs, which .gitignore excludes (*.log).
