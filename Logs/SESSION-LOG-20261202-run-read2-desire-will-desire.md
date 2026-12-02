@@ -35,4 +35,4 @@ Ran the new reading package `iba/app/ps/Read.ps1` on the live database for the l
 
 ## 6. Git
 
-(written after the first commit)
+Branch main. Commit c51aa6005270e762ca53b31ca4ba2cbc78e9da8d, pushed: `64efb9a2..c51aa600  main -> main` to https://github.com/lcilliers/Bible_Projects.git. Only the files of this session were staged; the uncommitted work of the sibling sessions was left untouched.
